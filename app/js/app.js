@@ -1,0 +1,350 @@
+{
+'use strict';
+const T = window.TRIP;
+const $view = document.getElementById('view');
+const DAYS = T.days;
+const MS_DAY = 864e5;
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('kt:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('kt:' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } }
+};
+const rate = () => Number(store.get('rate', T.phpPerYen)) || T.phpPerYen;
+const yen = n => '¥' + Math.round(n).toLocaleString('en-US');
+const php = n => '₱' + Math.round(n * rate()).toLocaleString('en-US');
+const range = c => c[0] === c[1] ? yen(c[0]) : `${yen(c[0])}–${Math.round(c[1]).toLocaleString('en-US')}`;
+const rangePhp = c => c[0] === c[1] ? php(c[0]) : `${php(c[0])}–${Math.round(c[1] * rate()).toLocaleString('en-US')}`;
+const gmapsDir = ll => `https://www.google.com/maps/dir/?api=1&destination=${ll[0]},${ll[1]}&travelmode=transit`;
+const gmapsSearch = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+
+/* Japan time "now" */
+function jstNow() {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).reduce((a, x) => (a[x.type] = x.value, a), {});
+  return { date: `${p.year}-${p.month}-${p.day}`, mins: (+p.hour) * 60 + (+p.minute) };
+}
+const toMins = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+const dayDiff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / MS_DAY);
+const fmtDate = (iso, opt) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, opt));
+function todayIndex() { const n = jstNow(); return DAYS.findIndex(d => d.date === n.date); }
+
+/* ---------- icons ---------- */
+const ICON = {
+  flight: '<path d="M2 16l20-6-20-6 4 6z"/><path d="M6 10h8"/>',
+  train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/><circle cx="9" cy="14" r=".5"/><circle cx="15" cy="14" r=".5"/>',
+  bus: '<rect x="4" y="3" width="16" height="15" rx="2"/><path d="M4 11h16M7 21v-3M17 21v-3"/>',
+  taxi: '<path d="M5 17h14l-1.5-6h-11z"/><path d="M9 11l1-3h4l1 3M7 20v-3M17 20v-3"/>',
+  walk: '<circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-3 8M12 13l3 8M8 11l4-3 4 3"/>',
+  place: '<path d="M4 8h16M6 8v12M18 8v12M3 5h18M9 20v-6h6v6"/>',
+  food: '<path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8"/>',
+  hotel: '<path d="M3 20V8l9-5 9 5v12"/><path d="M8 20v-6h8v6"/>',
+  shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+  loc: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'
+};
+const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ICON.place}</svg>`;
+const KIND = { flight: 'Flight', train: 'Train', bus: 'Bus', taxi: 'Taxi / transfer', walk: 'Walk', place: 'Visit', food: 'Eat', hotel: 'Hotel', shop: 'Shop' };
+
+/* ---------- weather ---------- */
+const WMO = c => c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Storm';
+const live = store.get('wx', {});
+async function loadWeather() {
+  const n = jstNow();
+  const until = dayDiff(T.start, n.date);
+  if (until > 15 || dayDiff(n.date, T.end) > 0) return;             // forecast only within ~16 days
+  if (live._at && Date.now() - live._at < 3 * 3600e3) return;
+  try {
+    await Promise.all(DAYS.map(async d => {
+      if (dayDiff(d.date, n.date) < 0) return;
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${d.wx.lat}&longitude=${d.wx.lng}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&start_date=${d.date}&end_date=${d.date}`;
+      const r = await fetch(u); if (!r.ok) return;
+      const j = await r.json(); const dl = j.daily;
+      live[d.date] = { hi: Math.round(dl.temperature_2m_max[0]), lo: Math.round(dl.temperature_2m_min[0]), txt: WMO(dl.weather_code[0]), rain: dl.precipitation_probability_max[0] };
+    }));
+    live._at = Date.now(); store.set('wx', live); route();
+  } catch { /* offline or blocked: averages stay */ }
+}
+const wxFor = d => live[d.date] ? Object.assign({ live: true }, live[d.date]) : Object.assign({ live: false }, d.wx);
+
+/* ---------- photos (Wikipedia) ---------- */
+const photoCache = store.get('photos', {});
+async function photoUrl(titles) {
+  for (const t of titles) {
+    if (photoCache[t] !== undefined) { if (photoCache[t]) return photoCache[t]; continue; }
+    try {
+      const r = await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t));
+      if (!r.ok) { photoCache[t] = null; continue; }
+      const j = await r.json();
+      const src = j.thumbnail?.source?.replace(/\/\d+px-/, '/800px-') || j.originalimage?.source || null;
+      photoCache[t] = src ? { src, page: j.content_urls?.mobile?.page || '' } : null;
+      store.set('photos', photoCache);
+      if (photoCache[t]) return photoCache[t];
+    } catch { return null; }
+  }
+  return null;
+}
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; io.unobserve(e.target); fillPhoto(e.target);
+}), { rootMargin: '300px' }) : null;
+async function fillPhoto(el) {
+  const p = await photoUrl(JSON.parse(el.dataset.w));
+  if (!p) return;
+  const img = new Image(); img.alt = el.dataset.alt; img.loading = 'lazy'; img.decoding = 'async';
+  img.onload = () => { img.classList.add('ok'); el.querySelector('.ph')?.remove(); };
+  img.src = p.src; el.prepend(img);
+  if (p.page) { const a = document.createElement('a'); a.className = 'credit'; a.href = p.page; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Photo · Wikipedia'; el.append(a); }
+}
+function wirePhotos() { document.querySelectorAll('.photo[data-w]').forEach(el => io ? io.observe(el) : fillPhoto(el)); }
+
+/* ---------- views ---------- */
+function countdownText() {
+  const n = jstNow(); const until = dayDiff(T.start, n.date); const idx = todayIndex();
+  if (until > 0) return `${until} day${until === 1 ? '' : 's'} to go`;
+  if (idx >= 0) return `Day ${idx + 1} of ${DAYS.length}`;
+  return 'Trip complete';
+}
+function nextStop() {
+  const idx = todayIndex(); if (idx < 0) return null;
+  const n = jstNow(); const d = DAYS[idx];
+  const s = d.stops.find(x => toMins(x.t) != null && toMins(x.t) >= n.mins - 20) || null;
+  return s ? { d, s, i: d.stops.indexOf(s) } : null;
+}
+
+function viewHome() {
+  const cities = [['Kyoto', DAYS[1]], ['Nara', DAYS[3]], ['Osaka', DAYS[5]]];
+  const anyLive = cities.some(([, d]) => wxFor(d).live);
+  const nx = nextStop(); const ti = todayIndex();
+  return `
+  <header class="hero">
+    <div class="spread"><span class="small" style="color:#C9CDD8">Kyoto · Nara · Osaka</span><span class="pill red">${esc(countdownText())}</span></div>
+    <h1>${esc(T.title)}</h1>
+    <p class="sub">${fmtDate(T.start, { month: 'short', day: 'numeric' })} – ${fmtDate(T.end, { month: 'short', day: 'numeric', year: 'numeric' })} · ${DAYS.length} days · ${esc(T.travellers.join(' & '))}</p>
+    <div class="wxgrid">${cities.map(([c, d]) => { const w = wxFor(d); return `<div class="wx"><span>${c}</span><b>${w.hi}° / ${w.lo}°</b><span>${esc(w.txt)}</span></div>`; }).join('')}</div>
+    <p class="sub small">${anyLive ? 'Live forecast · Open-Meteo' : 'January averages — live forecast starts ~2 weeks before the trip'}</p>
+  </header>
+  <div class="wrap list">
+    ${nx ? `<a class="next" href="#${nx.d.id}"><span class="lbl">Up next · ${esc(nx.s.t)}</span><b>${esc(nx.s.n)}</b>${nx.s.tr ? `<span class="small">Platform ${esc(nx.s.tr.plat)} · ${esc(nx.s.tr.exit)}</span>` : ''}</a>` : ''}
+    <h2 class="section-title">Day by day</h2>
+    ${DAYS.map((d, i) => `
+      <a class="card daycard${i === ti ? ' today' : ''}" href="#${d.id}">
+        <div class="d"><small>${fmtDate(d.date, { weekday: 'short' })}</small><b>${fmtDate(d.date, { day: 'numeric' })}</b></div>
+        <div class="t"><b>${esc(d.title)}</b><span class="small muted">${esc(d.sum || d.stops.filter(s => s.k === 'place').slice(0, 4).map(s => s.n.split(' · ')[0]).join(' · ') || d.stops[0].n)}</span></div>
+        <span class="city">${esc(d.city)}</span>
+      </a>`).join('')}
+    <h2 class="section-title">Hotels</h2>
+    ${Object.values(T.hotels).map(h => `<div class="card list" style="gap:6px"><b>${esc(h.n)}</b>${h.jp ? `<span class="jp">${esc(h.jp)}</span>` : ''}<span class="small muted">${esc(h.addr)}</span><span class="small">${esc(h.note)}</span>
+      <div class="actions"><a class="btn" href="${gmapsDir(h.ll)}" target="_blank" rel="noopener">${icon('pin')}Directions</a>${h.tel ? `<a class="btn" href="tel:${esc(h.tel.replace(/[^+\d]/g, ''))}">Call ${esc(h.tel)}</a>` : ''}</div></div>`).join('')}
+  </div>
+  <p class="foot">${esc(T.checked)}</p>`;
+}
+
+function stopCard(s, d, i, state) {
+  const h = s.hotel ? T.hotels[s.hotel] : null;
+  const ll = s.ll || h?.ll;
+  const tr = s.tr;
+  const badges = [
+    s.h ? `<span class="badge g">${esc(s.h)}</span>` : '',
+    s.f != null ? `<span class="badge">${s.f ? esc(yen(s.f)) + ' · ' + esc(php(s.f)) : 'Free'}</span>` : '',
+    s.dur ? `<span class="badge r">${esc(s.dur)}</span>` : ''
+  ].join('');
+  return `
+  <div class="stop ${state}" id="${d.id}-s${i}">
+    <div class="time">${esc(s.t)}</div>
+    <div class="body"><div class="card">
+      <span class="kind">${icon(s.k)}${KIND[s.k] || ''}</span>
+      <h3>${esc(s.n)}${s.jp ? ` <span class="jp">${esc(s.jp)}</span>` : ''}</h3>
+      ${s.w ? `<div class="photo" data-w='${esc(JSON.stringify(s.w))}' data-alt="${esc(s.n)}"><span class="ph">${esc(s.jp || s.n)}</span></div>` : ''}
+      ${badges ? `<div class="badges">${badges}</div>` : ''}
+      ${s.d ? `<p class="desc">${esc(s.d)}</p>` : ''}
+      ${h ? `<p class="desc"><b>${esc(h.n)}</b><br><span class="muted small">${esc(h.addr)} · ${esc(h.note)}</span></p>` : ''}
+      ${s.climb ? `<div class="climb">${esc(s.climb)}</div>` : ''}
+      ${tr ? `
+      <div class="train">
+        <span class="line">${esc(tr.line)}</span>
+        <span class="route">${esc(tr.from)} → ${esc(tr.to)}</span>
+        <div class="tgrid">
+          <div><small>Departs</small><b>${esc(tr.dep)}</b></div>
+          <div><small>Platform</small><b>${esc(tr.plat)}</b></div>
+          <div><small>Arrives</small><b>${esc(tr.arr)}${tr.arrPlat ? ' · P' + esc(tr.arrPlat) : ''}</b></div>
+        </div>
+        <span class="exit">Exit: ${esc(tr.exit)}</span>
+        <span class="small">Fare ≈ ${esc(yen(tr.fare))} · ${esc(php(tr.fare))} per person · IC card OK</span>
+        <details${state === 'now' ? ' open' : ''}><summary>Step-by-step</summary><ol>${tr.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>
+      </div>` : ''}
+      ${s.tip ? `<p class="tip"><b>Tip:</b> ${esc(s.tip)}</p>` : ''}
+      ${s.warn ? `<div class="box amber"><b>Heads-up:</b> ${esc(s.warn)}</div>` : ''}
+      ${s.eat ? `<div class="eat"><h4>Where to eat here</h4>${s.eat.map(e => `
+        <a class="dish" href="${gmapsSearch(e.n + ' ' + d.city)}" target="_blank" rel="noopener">
+          <b>${esc(e.n)}</b><span class="what">${esc(e.what)}</span>
+          <span class="cost">${esc(range(e.c))}<small>${esc(rangePhp(e.c))}</small></span>
+          ${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}
+        </a>`).join('')}<span class="small muted">Per person, approx. Tap a place for photos, reviews & hours on Google Maps.</span></div>` : ''}
+      ${ll ? `<div class="actions"><a class="btn dark" href="${gmapsDir(ll)}" target="_blank" rel="noopener">${icon('pin')}Directions</a><a class="btn" href="#map-${d.id}">${icon('loc')}On map</a></div>` : ''}
+    </div></div>
+  </div>
+  ${s.leg && i < d.stops.length - 1 ? `<div class="leg">${icon('walk')}${esc(s.leg)}</div>` : ''}`;
+}
+
+function viewDay(id) {
+  const idx = DAYS.findIndex(d => d.id === id); const d = DAYS[idx];
+  if (!d) return viewHome();
+  const n = jstNow(); const isToday = n.date === d.date; const isPast = dayDiff(n.date, d.date) > 0;
+  const w = wxFor(d);
+  const nowI = isToday ? d.stops.findIndex(x => toMins(x.t) != null && toMins(x.t) >= n.mins - 20) : -1;
+  const state = i => isPast ? 'past' : !isToday ? '' : i === nowI ? 'now' : (nowI === -1 || i < nowI) ? 'past' : '';
+  return `
+  <div class="wrap dayhead">
+    <nav class="chips" aria-label="Days">${DAYS.map(x => `<a href="#${x.id}" aria-current="${x.id === id}">${esc(fmtDate(x.date, { weekday: 'short', day: 'numeric' }))}</a>`).join('')}</nav>
+    <span class="tag">${esc(d.tag)} · ${esc(fmtDate(d.date, { weekday: 'long', month: 'long', day: 'numeric' }))} · ${esc(d.city)}</span>
+    <h1>${esc(d.title)}</h1>
+    <div class="stats">
+      <div class="stat"><small>Weather${w.live ? ' · live' : ' · avg'}</small><b>${w.hi}° / ${w.lo}°</b><span>${esc(w.txt)}${w.rain != null ? ` · ${w.rain}% rain` : ''}</span></div>
+      <div class="stat"><small>Walking</small><b>${esc(d.walk.split(' · ')[0])}</b><span>${esc(d.walk.split(' · ')[1] || d.sun)}</span></div>
+      <div class="stat"><small>Transit</small><b>${esc(yen(d.cost))}</b><span>${esc(php(d.cost))} / person</span></div>
+    </div>
+    <div class="box blue"><b>Wear:</b> ${esc(d.wear)}<br><span class="muted small">${esc(d.sun)}</span></div>
+    ${d.note ? `<div class="box amber">${esc(d.note)}</div>` : ''}
+  </div>
+  <section class="wrap tl" aria-label="Schedule">${d.stops.map((s, i) => stopCard(s, d, i, state(i))).join('')}</section>
+  <div class="wrap actions">${idx > 0 ? `<a class="btn" href="#${DAYS[idx - 1].id}">← ${esc(DAYS[idx - 1].tag)}</a>` : ''}${idx < DAYS.length - 1 ? `<a class="btn dark" href="#${DAYS[idx + 1].id}">${esc(DAYS[idx + 1].tag)} →</a>` : ''}</div>
+  <p class="foot">${esc(T.checked)}</p>`;
+}
+
+let mapObj = null;
+function viewMap(id) {
+  const d = DAYS.find(x => x.id === id);
+  const days = d ? [d] : DAYS;
+  const pts = [];
+  days.forEach(x => x.stops.forEach((s, i) => { const ll = s.ll || T.hotels[s.hotel]?.ll; if (ll) pts.push({ d: x, s, i, ll }); }));
+  setTimeout(() => drawMap(pts, !!d), 0);
+  return `
+  <div class="wrap"><nav class="chips" aria-label="Map filter"><a href="#map" aria-current="${!d}">All days</a>${DAYS.map(x => `<a href="#map-${x.id}" aria-current="${x.id === id}">${esc(x.tag)}</a>`).join('')}</nav></div>
+  <div class="mapwrap"><div id="map" role="region" aria-label="Map"></div>
+    <button class="btn locate" id="locate" type="button">${icon('loc')}Where am I</button></div>
+  <div class="wrap list maplist">
+    <h2 class="section-title">${d ? esc(d.tag + ' · ' + d.title) : 'All stops'}</h2>
+    ${pts.map((p, k) => `<a class="card item" href="#${p.d.id}"><span class="num" style="${p.s.k === 'hotel' ? 'background:#1E2330' : ''}">${d ? k + 1 : esc(p.d.tag.replace('Day ', ''))}</span>
+      <span style="flex:1"><b>${esc(p.s.n)}</b><br><span class="small muted">${esc(p.s.t)}${p.s.h ? ' · ' + esc(p.s.h) : ''}${p.s.leg ? ' · ' + esc(p.s.leg) : ''}</span></span></a>`).join('')}
+    <p class="small muted">Map tiles need internet. If the map is blank, use the Directions buttons — they open Google Maps.</p>
+  </div>`;
+}
+function drawMap(pts, numbered) {
+  const el = document.getElementById('map'); if (!el || !window.L) return;
+  if (mapObj) { mapObj.remove(); mapObj = null; }
+  mapObj = L.map(el, { zoomControl: true, attributionControl: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapObj);
+  const ll = pts.map(p => p.ll);
+  pts.forEach((p, k) => {
+    const label = numbered ? String(k + 1) : p.d.tag.replace('Day ', '').slice(0, 2);
+    const m = L.marker(p.ll, { icon: L.divIcon({ className: '', html: `<div class="pin${p.s.k === 'hotel' ? ' h' : ''}">${esc(label)}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(mapObj);
+    m.bindPopup(`<b>${esc(p.s.t)} · ${esc(p.s.n)}</b><br><a href="${gmapsDir(p.ll)}" target="_blank" rel="noopener">Directions in Google Maps</a>`);
+  });
+  if (numbered && ll.length > 1) L.polyline(ll, { color: '#C8452B', weight: 4, dashArray: '8 6' }).addTo(mapObj);
+  if (ll.length) mapObj.fitBounds(L.latLngBounds(ll).pad(0.15)); else mapObj.setView([34.85, 135.6], 9);
+  document.getElementById('locate')?.addEventListener('click', () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(pos => {
+      const me = [pos.coords.latitude, pos.coords.longitude];
+      L.circleMarker(me, { radius: 9, color: '#fff', weight: 3, fillColor: '#2F6BD8', fillOpacity: 1 }).addTo(mapObj);
+      mapObj.setView(me, 16);
+    }, () => {}, { enableHighAccuracy: true, timeout: 10000 });
+  });
+}
+
+const CUISINE = [['Ramen', /ramen/i], ['Sushi', /sushi|zushi/i], ['Okonomiyaki & takoyaki', /okonomi|takoyaki|modan/i], ['Grill & meat', /yakiniku|wagyu|katsu|beef|eel|unagi/i],
+  ['Street food', /stall|market|skewer|tamago|octopus|kushikatsu|butaman/i], ['Tofu & Kyoto', /tofu|yudofu|soba|kamameshi|kaiseki|udon/i],
+  ['Sweets & café', /matcha|mochi|latte|coffee|cheese|zenzai|kuzukiri|parfait|donut|tart|daifuku|flat white/i], ['Izakaya', /izakaya|oden|sake|highball/i]];
+let eatFilter = 'All', eatCity = 'All', eatQ = '';
+function viewEat() {
+  const all = [];
+  DAYS.forEach(d => d.stops.forEach((s, i) => (s.eat || []).forEach(e => all.push({ e, d, s, i }))));
+  const tags = e => CUISINE.filter(([, r]) => r.test(e.what + ' ' + e.n)).map(([t]) => t);
+  const list = all.filter(x => (eatCity === 'All' || x.d.city === eatCity) && (eatFilter === 'All' || tags(x.e).includes(eatFilter))
+    && (!eatQ || (x.e.n + x.e.what).toLowerCase().includes(eatQ.toLowerCase())));
+  return `
+  <div class="wrap list">
+    <h1 style="font-size:30px">What are we craving?</h1>
+    <input class="search" id="q" type="search" placeholder="Search dishes or places" aria-label="Search food" value="${esc(eatQ)}">
+    <nav class="chips" aria-label="City">${['All', 'Kyoto', 'Nara', 'Osaka'].map(c => `<button type="button" data-city="${c}" class="${c === eatCity ? 'on' : ''}">${c}</button>`).join('')}</nav>
+    <nav class="chips" aria-label="Cuisine">${['All', ...CUISINE.map(c => c[0])].map(c => `<button type="button" data-cui="${esc(c)}" class="${c === eatFilter ? 'on' : ''}">${esc(c)}</button>`).join('')}</nav>
+    <span class="small muted">${list.length} places · budgets per person</span>
+    ${list.map(x => `
+      <div class="card list" style="gap:8px">
+        <a class="dish" style="background:none;padding:0" href="${gmapsSearch(x.e.n + ' ' + x.d.city)}" target="_blank" rel="noopener">
+          <b>${esc(x.e.n)}</b><span class="what">${esc(x.e.what)}</span>
+          <span class="cost">${esc(range(x.e.c))}<small>${esc(rangePhp(x.e.c))}</small></span>
+          ${x.e.note ? `<span class="note">${esc(x.e.note)}</span>` : ''}</a>
+        <a class="small" style="color:var(--blue);font-weight:600;text-decoration:none" href="#${x.d.id}">${esc(x.d.tag)} · ${esc(x.s.n)} →</a>
+      </div>`).join('') || '<p class="muted">Nothing matches — try another filter.</p>'}
+  </div>`;
+}
+
+function checklist(key, items, render) {
+  const done = store.get(key, {});
+  return items.map((it, i) => `<label class="check${done[i] ? ' done' : ''}"><input type="checkbox" data-key="${key}" data-i="${i}"${done[i] ? ' checked' : ''}><span class="t" style="flex:1">${render(it)}</span></label>`).join('');
+}
+function viewPack() {
+  return `
+  <div class="wrap list">
+    <h1 style="font-size:30px">Must-buy</h1>
+    ${checklist('buy', T.mustBuy, b => `<b>${esc(b.n)}</b><br><span class="small muted">${esc(b.where)} · ${esc(range(b.c))} (${esc(rangePhp(b.c))})</span>${b.note ? `<br><span class="small" style="color:var(--redink)">${esc(b.note)}</span>` : ''}`)}
+    <h2 class="section-title">Packing for January</h2>
+    ${checklist('pack', T.packing, p => `<b>${esc(p)}</b>`)}
+    <h2 class="section-title">Handy phrases</h2>
+    <div class="card"><table>${T.phrases.map(p => `<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td></tr>`).join('')}</table></div>
+    <h2 class="section-title">Emergency</h2>
+    <div class="card"><table>${T.emergency.map(p => `<tr><td>${esc(p[0])}</td><td><a href="tel:${esc(p[1].replace(/[^+\d]/g, ''))}">${esc(p[1])}</a></td></tr>`).join('')}</table></div>
+    <h2 class="section-title">Settings</h2>
+    <label class="card list" style="gap:6px"><b>Peso per yen</b><span class="small muted">Used for all ₱ estimates. Check today's rate before the trip.</span>
+      <input class="search" id="rate" type="number" step="0.01" min="0.1" max="1" value="${rate()}" inputmode="decimal"></label>
+    <p class="small muted">Checklists are saved on this phone only.</p>
+  </div>`;
+}
+
+/* ---------- router ---------- */
+function route() {
+  let h = (location.hash || '#home').slice(1);
+  if (h === 'today') { const i = todayIndex(); h = DAYS[i >= 0 ? i : (dayDiff(jstNow().date, T.end) > 0 ? DAYS.length - 1 : 0)].id; }
+  let html, tab;
+  if (h.startsWith('map')) { html = viewMap(h.replace(/^map-?/, '')); tab = 'map'; }
+  else if (h.startsWith('day-')) { html = viewDay(h); tab = 'day'; }
+  else if (h === 'eat') { html = viewEat(); tab = 'eat'; }
+  else if (h === 'pack') { html = viewPack(); tab = 'pack'; }
+  else { html = viewHome(); tab = 'home'; }
+  if (tab !== 'map' && mapObj) { mapObj.remove(); mapObj = null; }
+  $view.innerHTML = html;
+  document.querySelectorAll('.tabs a').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.querySelector('.chips [aria-current=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  wirePhotos();
+  if (tab === 'day') {
+    const now = document.querySelector('.stop.now');
+    if (now) setTimeout(() => now.scrollIntoView({ block: 'start' }), 50); else window.scrollTo(0, 0);
+  } else window.scrollTo(0, 0);
+}
+
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-city],[data-cui]'); if (!c) return;
+  if (c.dataset.city) eatCity = c.dataset.city; else eatFilter = c.dataset.cui;
+  route();
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.key) { const s = store.get(t.dataset.key, {}); s[t.dataset.i] = t.checked; store.set(t.dataset.key, s); t.closest('.check').classList.toggle('done', t.checked); }
+  if (t.id === 'rate') { const v = parseFloat(t.value); if (v > 0) { store.set('rate', v); } }
+});
+let qTimer;
+document.addEventListener('input', e => {
+  if (e.target.id !== 'q') return;
+  clearTimeout(qTimer); qTimer = setTimeout(() => { eatQ = e.target.value; const pos = e.target.selectionStart; route(); const q = document.getElementById('q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }, 250);
+});
+window.addEventListener('hashchange', route);
+route();
+loadWeather();
+setInterval(() => { if (/^#(home|today|day-)/.test(location.hash || '#home')) route(); }, 5 * 60e3);
+
+/* offline support when deployed */
+try { if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* not allowed here */ }
+}

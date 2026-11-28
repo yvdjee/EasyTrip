@@ -1,0 +1,410 @@
+/* Trip data — edit this file to change the itinerary.
+   Prices are per person in yen (approx.). c:[min,max] = budget range.
+   k (kind): flight | train | bus | taxi | walk | place | food | hotel | shop
+   w: Wikipedia article titles tried in order for the photo.
+   ll: [lat, lng]. Times are Japan time (JST). */
+window.TRIP = {
+  title: "Our Kansai Trip",
+  start: "2027-01-06",
+  end: "2027-01-12",
+  travellers: ["You", "Donna"],
+  phpPerYen: 0.38,
+  checked: "Fares, hours and prices checked Nov 2026. Confirm anything critical on the day.",
+
+  hotels: {
+    kyoto: { n: "Hotel Resol Kyoto Kawaramachi Sanjo", jp: "ホテルリソル京都 河原町三条", ll: [35.0083, 135.7697],
+      addr: "59-1 Daikoku-cho, Kawaramachi-dori Sanjo-sagaru, Nakagyo-ku, Kyoto", tel: "+81 75-255-9269",
+      note: "Check-in 15:00 · check-out 11:00 · 3–5 min walk from Keihan Sanjo Station (Exit 6)" },
+    osaka: { n: "Osaka hotel (to confirm)", jp: "", ll: [34.6659, 135.5006],
+      addr: "Assumed: Namba area — update in data.js", tel: "",
+      note: "Placeholder location at Namba Station. Tell me the hotel and I'll update directions." }
+  },
+
+  days: [
+  /* ───────────── DAY 0 ───────────── */
+  { id: "day-0", date: "2027-01-06", tag: "Arrive", city: "Kyoto", title: "Fly in · KIX → Kyoto", sum: "Haruka to Kyoto · hotel check-in · late dinner",
+    wx: { hi: 9, lo: 1, txt: "Cold, usually dry", lat: 35.01, lng: 135.77 },
+    sun: "Sunset 17:03", walk: "≈ 2 km", cost: 4600,
+    wear: "Wear your warm layers on the plane — it's about 5°C when you land. Keep a jacket in your hand-carry.",
+    stops: [
+      { t: "12:30", k: "flight", n: "Manila (NAIA T3) → Kansai Airport", ll: [34.4320, 135.2304], w: ["Kansai_International_Airport"],
+        d: "Depart NAIA Terminal 3. Land at KIX Terminal 1 around 18:20 Japan time (1 h ahead of Manila).",
+        tip: "Fill in Visit Japan Web before you fly and screenshot both QR codes (immigration + customs)." },
+      { t: "18:20", k: "place", n: "Land · immigration & customs", ll: [34.4347, 135.2440],
+        d: "Show the Visit Japan Web QR codes. Allow about an hour in the evening rush.",
+        tip: "Withdraw yen at the 7-Bank ATM in arrivals. Add your ICOCA/Suica card to Apple Wallet or buy one at the JR office.",
+        leg: "Walk 7 min · up to 2F, across the bridge to Aeroplaza" },
+      { t: "19:30", k: "walk", n: "Walk to JR Kansai-Airport Station", ll: [34.4325, 135.2430],
+        d: "From arrivals (1F) go up to 2F and cross the bridge to the station. Follow the BLUE JR signs, not the red Nankai ones.",
+        tip: "Buy a HARUKA one-way ticket at the JR ticket office (passport needed). The price changed for tickets bought from 1 Nov 2026, so check the board." },
+      { t: "19:46", k: "train", n: "Limited Express HARUKA → Kyoto", ll: [34.4325, 135.2430],
+        tr: { line: "JR Limited Express Haruka", from: "Kansai-Airport", to: "Kyoto", plat: "4", dep: "19:46", arr: "≈ 21:05",
+          arrPlat: "30", fare: 2200, exit: "Karasuma Central Exit (north side)",
+          steps: ["Board at platform 4. Haruka runs about every 30 min (:16 and :46 in the evening).",
+                  "Sit in a non-reserved car if your ticket is non-reserved — floor signs show car numbers.",
+                  "Ride ≈ 80 min. Stops: Tennoji, Shin-Osaka, then Kyoto.",
+                  "Get off at Kyoto, platform 30 (far west end of the station).",
+                  "Backup: 20:16 departure, arriving ≈ 21:35."] } },
+      { t: "21:05", k: "taxi", n: "Kyoto Station → hotel", ll: [34.9858, 135.7588], w: ["Kyoto_Station"],
+        d: "From platform 30 follow 'Karasuma Central Exit'. The taxi rank is right outside, with Kyoto Tower in front of you.",
+        tip: "Taxi ≈ 15 min, about ¥2,000. Budget option: city bus 4, 17 or 205 to 'Kawaramachi Sanjo', ¥230, ≈ 25 min.",
+        cost: 1000 },
+      { t: "21:30", k: "hotel", n: "Check in · Hotel Resol Kyoto Kawaramachi Sanjo", hotel: "kyoto", ll: [35.0083, 135.7697] },
+      { t: "22:00", k: "food", n: "Late dinner near the hotel", ll: [35.0072, 135.7700],
+        d: "Everything here is within a 5-minute walk.",
+        eat: [
+          { n: "Muni Kyoto Sanjo", what: "Izakaya plates & drinks (from your list)", c: [3000, 5000], note: "Check last order — many izakaya close the kitchen at ~22:30." },
+          { n: "Kyoraku Yakiniku Yabu", what: "Yakiniku — grill-your-own wagyu cuts (from your list)", c: [4000, 7000] },
+          { n: "Ichiran Kyoto Kawaramachi", what: "Tonkotsu ramen in solo booths", c: [1200, 1600], note: "Open late, no reservation needed." },
+          { n: "7-Eleven / Lawson", what: "Onigiri, egg sando, karaage, hot oden", c: [500, 900], note: "Zero-effort backup if you're tired." }
+        ] }
+    ] },
+
+  /* ───────────── DAY 1 ───────────── */
+  { id: "day-1", date: "2027-01-07", tag: "Day 1", city: "Kyoto", title: "Fushimi Inari & Higashiyama",
+    wx: { hi: 9, lo: 1, txt: "Clear, cold mornings", lat: 34.98, lng: 135.77 },
+    sun: "Sunrise 7:05 · sunset 17:04", walk: "≈ 12 km · 17k steps", cost: 1340,
+    wear: "Thermal top + leggings, knit sweater, down jacket, scarf, gloves. Sneakers you can slip off at temples — the Inari hike is 1,000+ steps.",
+    stops: [
+      { t: "06:30", k: "walk", n: "Walk to Keihan Sanjo Station", ll: [35.0089, 135.7720],
+        d: "Exit 6 is 3–5 min from the hotel, across Kawaramachi and over the Sanjo bridge.", leg: "Walk 5 min · 350 m" },
+      { t: "06:45", k: "train", n: "Keihan Main Line → Fushimi-Inari", ll: [35.0089, 135.7720],
+        tr: { line: "Keihan Main Line (local / semi-express)", from: "Sanjo", to: "Fushimi-Inari", plat: "Southbound", dep: "every ~10 min", arr: "+10 min",
+          fare: 220, exit: "Station exit → turn left, cross the road and walk east up the shrine street",
+          steps: ["Tap your IC card at the gate.", "Take any southbound train for Yodoyabashi / Osaka.",
+                  "Express trains SKIP Fushimi-Inari — take a local or semi-express.",
+                  "Walk 5 min east to the big torii."] } },
+      { t: "07:00", k: "place", n: "Fushimi Inari Taisha", jp: "伏見稲荷大社", w: ["Fushimi_Inari-taisha"], ll: [34.9671, 135.7727],
+        h: "Open 24 h", f: 0, dur: "2–2.5 h",
+        d: "Thousands of vermilion torii gates up Mt Inari. Hike to the Yotsutsuji crossroads viewpoint for the city view, then come back down.",
+        climb: "Walk ≈ 4 km · ↑ 233 m climb · lots of stairs",
+        tip: "Before 8 AM the lower gates are almost empty — best photos. Toilets near the main hall and at Yotsutsuji.",
+        eat: [
+          { n: "Nezameya", what: "Inari sushi (rice in sweet fried-tofu pouches), unagi-don (grilled eel bowl)", c: [1000, 2500], note: "Shrine street, opens ~10:00." },
+          { n: "Vermillion Espresso Bar", what: "Flat white, banana bread", c: [600, 1100], note: "5 min south of the main gate." },
+          { n: "Shrine street stalls", what: "Kitsune udon (fried tofu on udon), inari sushi, taiyaki", c: [500, 1200] }
+        ] },
+      { t: "09:30", k: "food", n: "Breakfast · Good Good Not Bad café", ll: [34.9690, 135.7710],
+        d: "From your list. Confirm the exact location and opening time before the trip — update the pin in data.js." },
+      { t: "10:45", k: "train", n: "Keihan → Kiyomizu-Gojo, walk up", ll: [34.9670, 135.7700],
+        tr: { line: "Keihan Main Line", from: "Fushimi-Inari", to: "Kiyomizu-Gojo", plat: "Northbound", dep: "every ~10 min", arr: "+5 min",
+          fare: 220, exit: "Exit 4 → walk east up Gojo-zaka",
+          steps: ["Northbound train, 3 stops.", "Exit and cross the Kamo river bridge going east.",
+                  "Walk ≈ 20 min uphill via Gojo-zaka / Chawan-zaka (or taxi ≈ ¥1,000)."] } },
+      { t: "11:15", k: "place", n: "Kiyomizu-dera", jp: "清水寺", w: ["Kiyomizu-dera"], ll: [34.9949, 135.7850],
+        h: "6:00–18:00", f: 500, dur: "1 h",
+        d: "The famous wooden stage over the hillside. Walk the loop past the Otowa waterfall.",
+        climb: "↑ 60 m uphill from Gojo · walk 1.6 km",
+        tip: "Drink from just ONE of the three Otowa streams — choosing all three is considered greedy." },
+      { t: "12:30", k: "place", n: "Sannenzaka & Ninenzaka", jp: "三年坂・二年坂", w: ["Sannenzaka"], ll: [34.9965, 135.7813],
+        h: "Shops ≈ 9:00–17:30", dur: "1.5 h", leg: "Walk 10 min · 650 m · downhill",
+        d: "Stone-paved slopes lined with old wooden shops. Your list: Fujinami, Donguri Kyowakoku (Ghibli), Honke Nishio Yatsuhashi.",
+        tip: "Don't trip on Sannenzaka — legend says it brings 3 years of bad luck. Stalls hand out free yatsuhashi samples.",
+        eat: [
+          { n: "Okutan Kiyomizu", what: "Yudofu set — simmered tofu, sesame tofu, tempura", c: [4000, 5000], note: "Kyoto's classic winter lunch; old garden setting." },
+          { n: "Fujinami", what: "Mochi, matcha soft-serve (from your list)", c: [400, 900] },
+          { n: "% Arabica Higashiyama", what: "Kyoto latte", c: [550, 750], note: "Expect a short queue." },
+          { n: "Shichimiya Honpo", what: "Buy: shichimi spice blends — great gift", c: [700, 1500] }
+        ] },
+      { t: "14:15", k: "place", n: "Hōkan-ji · Yasaka Pagoda", jp: "法観寺", w: ["Hōkan-ji", "Hokan-ji"], ll: [34.9986, 135.7794],
+        dur: "20 min", leg: "Walk 3 min · 200 m",
+        d: "The five-storey pagoda that ends every Kyoto photo. Best shot is from the top of Yasaka-dori looking down." },
+      { t: "15:00", k: "place", n: "Kōdai-ji Temple", jp: "高台寺", w: ["Kōdai-ji", "Kodai-ji"], ll: [35.0006, 135.7810],
+        h: "9:00–17:30 (last entry 17:00)", f: 600, dur: "1 h", leg: "Walk 8 min · 500 m · gentle climb",
+        d: "Zen gardens and a small bamboo grove — a calm finish after the crowded slopes." },
+      { t: "17:00", k: "place", n: "Gion & Hanamikoji at dusk", jp: "祇園・花見小路", w: ["Gion", "Hanamikoji_Street"], ll: [35.0030, 135.7752],
+        dur: "1.5 h", leg: "Walk 10 min · 800 m",
+        d: "Lanterns come on as the sun sets. Walk Hanamikoji, then Shirakawa canal.",
+        tip: "Photographing geiko/maiko on private alleys is banned (¥10,000 fine). Stay on public streets.",
+        eat: [
+          { n: "Izuju", what: "Saba-zushi (mackerel sushi), inari sushi", c: [2000, 3500], note: "Opposite Yasaka Shrine." },
+          { n: "Gion Tsujiri", what: "Matcha parfait", c: [1500, 2200], note: "Uji tea house; queue in the evening." },
+          { n: "Kagizen Yoshifusa", what: "Kuzukiri (arrowroot noodles in black sugar syrup)", c: [1200, 1800] },
+          { n: "Gyukatsu Motomura (Kawaramachi)", what: "Wagyu katsu you finish on a hot stone", c: [1600, 2800], note: "Near the hotel — easy dinner." }
+        ] },
+      { t: "19:30", k: "hotel", n: "Back to the hotel", hotel: "kyoto", ll: [35.0083, 135.7697], leg: "Walk 20 min · 1.4 km" }
+    ] },
+
+  /* ───────────── DAY 2 ───────────── */
+  { id: "day-2", date: "2027-01-08", tag: "Day 2", city: "Kyoto", title: "Arashiyama at dawn",
+    wx: { hi: 8, lo: 0, txt: "Coldest early — frost likely", lat: 35.01, lng: 135.67 },
+    sun: "Sunrise 7:05 · sunset 17:05", walk: "≈ 10 km · 14k steps", cost: 1980,
+    wear: "Extra layer for the 6 AM start: thermal + fleece + down, gloves and a beanie. It's often 0°C in the bamboo.",
+    stops: [
+      { t: "06:00", k: "train", n: "Hankyu → Arashiyama", ll: [35.0036, 135.7690],
+        tr: { line: "Hankyu Kyoto Line + Arashiyama Line", from: "Kyoto-Kawaramachi", to: "Arashiyama (Hankyu)", plat: "Underground", dep: "≈ 06:05", arr: "≈ 06:40",
+          fare: 240, exit: "Walk north across Togetsukyo Bridge",
+          steps: ["Walk 8 min to Hankyu Kyoto-Kawaramachi (entrances on Shijo-dori).",
+                  "Any train toward Osaka-Umeda → get off at Katsura (≈ 12 min).",
+                  "Change to the Arashiyama Line (same station, signs in English) → Arashiyama (≈ 8 min).",
+                  "Walk ≈ 15–20 min north over the bridge to the bamboo grove.",
+                  "Faster: taxi from the hotel ≈ 30 min, ≈ ¥4,500 — split between two it's worth it at this hour."] } },
+      { t: "07:00", k: "place", n: "Arashiyama Bamboo Grove", jp: "竹林の小径", w: ["Sagano_Bamboo_Forest", "Arashiyama"], ll: [35.0170, 135.6713],
+        h: "Open 24 h", f: 0, dur: "45 min",
+        d: "The bamboo path at sunrise, before tour groups (they arrive from ~9 AM).",
+        climb: "Walk 1 km · gentle" },
+      { t: "07:45", k: "walk", n: "Walk to Otagi Nenbutsu-ji via Saga-Toriimoto", ll: [35.0240, 135.6660],
+        leg: "Walk 35 min · 2.3 km · ↑ 70 m gentle climb",
+        d: "Quiet road past thatched-roof houses in the Saga-Toriimoto preserved street. Coffee from vending machines on the way." },
+      { t: "08:30", k: "place", n: "Otagi Nenbutsu-ji", jp: "愛宕念仏寺", w: ["Otagi_Nenbutsu-ji"], ll: [35.0298, 135.6623],
+        h: "8:00–16:30", f: 500, dur: "45 min",
+        d: "1,200 moss-covered stone rakan statues, each with a different face. Find the one holding a tennis racket.",
+        tip: "Back down: walk 30 min or taxi ≈ ¥1,200 (hard to hail — ask the temple to call one)." },
+      { t: "10:00", k: "place", n: "Tenryū-ji garden", jp: "天龍寺", w: ["Tenryū-ji", "Tenryu-ji"], ll: [35.0156, 135.6737],
+        h: "8:30–17:00", f: 500, dur: "1 h",
+        d: "UNESCO Zen temple with a 700-year-old pond garden. Its north gate opens straight into the bamboo grove." },
+      { t: "11:15", k: "food", n: "Lunch in Arashiyama", ll: [35.0129, 135.6778], w: ["Togetsukyō_Bridge", "Togetsukyo"],
+        d: "Togetsukyo Bridge area.",
+        eat: [
+          { n: "Arashiyama Yoshimura", what: "Handmade soba with river views", c: [1500, 2500], note: "Ask for a window seat upstairs." },
+          { n: "Unagi Hirokawa", what: "Charcoal-grilled eel over rice (unaju)", c: [4500, 7000], note: "Famous queue — book ahead online." },
+          { n: "Shoraian", what: "Tofu kaiseki in a riverside hut", c: [4000, 6000], note: "Reservation needed." },
+          { n: "% Arabica Arashiyama", what: "Latte facing the river", c: [550, 750] }
+        ] },
+      { t: "13:00", k: "train", n: "Hankyu back to Kawaramachi", ll: [35.0090, 135.6820],
+        tr: { line: "Hankyu Arashiyama Line + Kyoto Line", from: "Arashiyama", to: "Kyoto-Kawaramachi", plat: "1", dep: "every ~10 min", arr: "+30 min",
+          fare: 240, exit: "Exit onto Shijo-dori", steps: ["Change at Katsura to a train for Kyoto-Kawaramachi.", "Rest at the hotel for an hour — big walking day."] } },
+      { t: "15:00", k: "place", n: "Nishiki Market", jp: "錦市場", w: ["Nishiki_Market"], ll: [35.0050, 135.7649],
+        h: "≈ 10:00–17:00 (stalls vary)", dur: "1 h", leg: "Walk 8 min from the hotel",
+        d: "\"Kyoto's kitchen\" — 400 m covered market of food stalls.",
+        tip: "Eating while walking is discouraged — eat at the stall.",
+        eat: [
+          { n: "Miki Keiran", what: "Dashi-maki tamagoyaki (rolled omelette)", c: [300, 700] },
+          { n: "Tako tamago stalls", what: "Candied baby octopus with a quail egg inside", c: [400, 500] },
+          { n: "Konnamonja", what: "Soy-milk mini donuts", c: [300, 500] }
+        ] },
+      { t: "17:00", k: "place", n: "Pontocho & the Kamo River", jp: "先斗町", w: ["Pontochō", "Pontocho"], ll: [35.0060, 135.7710],
+        dur: "evening", leg: "Walk 5 min",
+        d: "Narrow lantern-lit alley of restaurants beside the river.",
+        eat: [
+          { n: "Katsukura Sanjo", what: "Tonkatsu set with unlimited cabbage & rice", c: [1800, 2600] },
+          { n: "Kyoto Gogyo", what: "Burnt-miso ramen", c: [1200, 1700] },
+          { n: "Pontocho yakitori / kushiage spots", what: "Skewers & highballs", c: [3000, 6000], note: "Many have cover charges — check the menu outside." }
+        ] }
+    ] },
+
+  /* ───────────── DAY 3 ───────────── */
+  { id: "day-3", date: "2027-01-09", tag: "Day 3", city: "Nara", title: "Check out · Nara deer & Daibutsu",
+    wx: { hi: 9, lo: 0, txt: "Frosty morning, sunny", lat: 34.69, lng: 135.84 },
+    sun: "Sunset 17:10", walk: "≈ 9 km · 13k steps", cost: 4600,
+    wear: "Same winter layers. Backpack-friendly clothes — deer will nibble paper bags and maps!",
+    stops: [
+      { t: "08:30", k: "food", n: "Kyoto breakfast", ll: [35.0080, 135.7620],
+        eat: [
+          { n: "Inoda Coffee Honten", what: "\"Kyoto breakfast\" set — egg sandwich, ham, coffee", c: [1500, 2500], note: "Classic 1940 café, 10 min walk." },
+          { n: "Hotel breakfast", what: "Italian-style buffet at the hotel", c: [2000, 2500] }
+        ] },
+      { t: "10:30", k: "hotel", n: "Check out (by 11:00) → taxi to Kyoto Station", hotel: "kyoto", ll: [35.0083, 135.7697],
+        d: "With luggage, a taxi (≈ ¥2,000, 15 min) is much easier than the bus.", cost: 1000 },
+      { t: "11:15", k: "train", n: "Kintetsu Kyoto → Kintetsu-Nara", ll: [34.9846, 135.7571],
+        tr: { line: "Kintetsu Kyoto Line", from: "Kyoto (Kintetsu)", to: "Kintetsu-Nara", plat: "Kintetsu · south side", dep: "every ~15 min", arr: "+35–45 min",
+          fare: 1280, exit: "Exit toward Nara Park (Higashi-muki shopping street)",
+          steps: ["Kintetsu has its own gates on the south side of Kyoto Station — follow the Kintetsu Line signs.",
+                  "Limited Express: ≈ 35 min, ¥1,280 (¥760 fare + ¥520 reserved seat). Buy the seat ticket at the counter or machine.",
+                  "Cheaper: Express, ≈ 45 min, ¥760, no seat ticket. Check it goes to Kintetsu-Nara — some need a change at Yamato-Saidaiji.",
+                  "Kintetsu-Nara is the last stop."] } },
+      { t: "12:00", k: "food", n: "Lockers & lunch near Kintetsu-Nara", ll: [34.6840, 135.8280], w: ["Kintetsu-Nara_Station"],
+        d: "Big suitcases fit the large coin lockers inside the station (≈ ¥700–900, IC cards accepted). If full, use the shops' luggage counters on Higashi-muki street.",
+        eat: [
+          { n: "Nakatanidou", what: "Yomogi mochi — watch the high-speed pounding show", c: [200, 400], note: "Eat it warm." },
+          { n: "Kamameshi Shizuka", what: "Kamameshi — rice cooked in an iron pot", c: [1500, 2500] },
+          { n: "Izasa Nakatani Honpo", what: "Kakinoha-zushi — sushi wrapped in persimmon leaves", c: [1500, 2500] }
+        ] },
+      { t: "13:15", k: "bus", n: "Bus to Kasuga Taisha Honden", ll: [34.6836, 135.8290],
+        d: "From the Kintetsu-Nara bus stops take the bus bound for Kasuga Taisha Honden (last stop) ≈ 10 min, ≈ ¥250, IC card OK.",
+        tip: "Or walk 25 min through Nara Park — you'll meet deer all the way." },
+      { t: "13:30", k: "place", n: "Kasuga Taisha", jp: "春日大社", w: ["Kasuga-taisha"], ll: [34.6814, 135.8484],
+        h: "6:30–17:00 (inner area 9:00–16:00)", f: 700, dur: "1 h",
+        d: "Shrine of 3,000 stone and bronze lanterns along forest paths." },
+      { t: "14:30", k: "place", n: "Mt Wakakusa (base)", jp: "若草山", w: ["Mount_Wakakusa"], ll: [34.6880, 135.8510],
+        dur: "20 min", leg: "Walk 15 min · 1 km",
+        warn: "The hill path is normally closed in winter. Enjoy the view and deer from the base. The Yamayaki grass-burning festival is on the 4th Saturday of January — after your trip." },
+      { t: "15:00", k: "place", n: "Tōdai-ji · Great Buddha", jp: "東大寺", w: ["Tōdai-ji", "Todai-ji"], ll: [34.6890, 135.8398],
+        h: "8:00–17:00 (Nov–Mar)", f: 800, dur: "1 h", leg: "Walk 15 min · 1.1 km · downhill",
+        d: "World's largest bronze Buddha inside a giant wooden hall.",
+        tip: "Crawl through the hole in the pillar behind the Buddha — said to bring enlightenment. Deer crackers (shika senbei) ≈ ¥200." },
+      { t: "16:30", k: "walk", n: "Walk back, collect bags", ll: [34.6840, 135.8280], leg: "Walk 15 min · 1.2 km" },
+      { t: "17:15", k: "train", n: "Kintetsu Nara → Osaka-Namba", ll: [34.6840, 135.8280],
+        tr: { line: "Kintetsu Nara Line", from: "Kintetsu-Nara", to: "Osaka-Namba", plat: "Any", dep: "every ~10 min", arr: "+40 min",
+          fare: 680, exit: "Osaka-Namba → follow signs to your hotel",
+          steps: ["Rapid Express / Express: ≈ 40 min, ¥680, no seat ticket.", "Limited Express (reserved): faster, ¥1,460 total.", "Osaka-Namba is the last stop."] } },
+      { t: "18:15", k: "hotel", n: "Check in · Osaka hotel", hotel: "osaka", ll: [34.6659, 135.5006] },
+      { t: "19:00", k: "place", n: "Dōtonbori night", jp: "道頓堀", w: ["Dōtonbori", "Dotonbori"], ll: [34.6687, 135.5013],
+        leg: "Walk 5–10 min",
+        d: "Neon, the Glico running man and the giant crab. Osaka is all about eating — \"kuidaore\", eat till you drop.",
+        eat: [
+          { n: "Mizuno", what: "Okonomiyaki (Michelin Bib Gourmand) — get the yamaimo-yaki", c: [1500, 2500], note: "Queue ~30 min." },
+          { n: "Kukuru / Wanaka", what: "Takoyaki — octopus balls", c: [600, 1000] },
+          { n: "Kinryu Ramen", what: "Pork bone ramen, free kimchi & garlic", c: [800, 1100], note: "Open 24 h — giant dragon sign." },
+          { n: "Kani Doraku Dotonbori", what: "Crab course / crab hotpot", c: [5000, 9000], note: "Splurge night; reserve." }
+        ] }
+    ] },
+
+  /* ───────────── DAY 4 ───────────── */
+  { id: "day-4", date: "2027-01-10", tag: "Day 4", city: "Osaka", title: "Osaka eats & views (suggested)",
+    wx: { hi: 10, lo: 3, txt: "Dry, can be windy", lat: 34.69, lng: 135.50 },
+    sun: "Sunset 17:11", walk: "≈ 8 km · 11k steps", cost: 3660,
+    wear: "City layers. A windproof jacket helps up on the Sky Building.",
+    note: "Your sheet had this day open — here's a suggestion. Swap for Universal Studios Japan if you'd rather (full day, book tickets ahead).",
+    stops: [
+      { t: "09:00", k: "place", n: "Kuromon Market breakfast", jp: "黒門市場", w: ["Kuromon_Market", "Kuromon_Ichiba_Market"], ll: [34.6652, 135.5065],
+        h: "≈ 9:00–18:00", dur: "1.5 h",
+        d: "Seafood and wagyu stalls. Touristy and pricier than it used to be — pick a few bites.",
+        eat: [
+          { n: "Grilled scallop / sea urchin stalls", what: "Butter-grilled scallops, uni", c: [800, 3000] },
+          { n: "Wagyu skewer stalls", what: "A5 wagyu skewers", c: [1500, 3000] },
+          { n: "Fruit stalls", what: "Strawberry daifuku, Japanese strawberries (in season in January)", c: [500, 1000] }
+        ] },
+      { t: "10:45", k: "train", n: "Sakaisuji Line → Ebisucho", ll: [34.6630, 135.5060],
+        tr: { line: "Osaka Metro Sakaisuji Line", from: "Nippombashi", to: "Ebisucho", plat: "Southbound", dep: "every ~5 min", arr: "+2 min",
+          fare: 190, exit: "Exit 3 → Shinsekai", steps: ["1 stop south.", "Exit 3 puts you at the Shinsekai gate."] } },
+      { t: "11:00", k: "place", n: "Shinsekai & Tsūtenkaku", jp: "新世界・通天閣", w: ["Tsūtenkaku", "Shinsekai"], ll: [34.6525, 135.5063],
+        dur: "2 h",
+        d: "Retro 1950s-style district under Tsutenkaku tower. Rub Billiken's feet for luck.",
+        eat: [
+          { n: "Kushikatsu Daruma (Shinsekai)", what: "Kushikatsu — fried skewers", c: [2000, 3000], note: "NO double-dipping in the shared sauce!" },
+          { n: "Yaekatsu", what: "Kushikatsu, local favourite", c: [1500, 2500] }
+        ] },
+      { t: "13:30", k: "train", n: "Midosuji Line → Umeda", ll: [34.6466, 135.5133],
+        tr: { line: "Osaka Metro Midosuji Line", from: "Dobutsuen-mae", to: "Umeda", plat: "Northbound", dep: "every ~3 min", arr: "+15 min",
+          fare: 240, exit: "Exit 5 → walk 10 min through the underpass to Umeda Sky Building",
+          steps: ["Walk 5 min from Shinsekai to Dobutsuen-mae.", "Midosuji Line north, 6 stops to Umeda."] } },
+      { t: "14:00", k: "place", n: "Grand Front & Umeda shopping", jp: "梅田", w: ["Umeda"], ll: [34.7046, 135.4950],
+        dur: "2 h", d: "Department stores, Pokémon Center Osaka (Daimaru Umeda), Hep Five Ferris wheel." },
+      { t: "16:30", k: "place", n: "Umeda Sky Building · Floating Garden", jp: "梅田スカイビル", w: ["Umeda_Sky_Building"], ll: [34.7053, 135.4903],
+        h: "9:30–22:30", f: 2000, dur: "1 h",
+        d: "Open-air rooftop ring 173 m up. Time it for sunset (≈ 17:10).",
+        eat: [
+          { n: "Kiji (Takimi Koji, B1)", what: "Okonomiyaki & modan-yaki", c: [1200, 1800], note: "Tiny, much-loved — queue early." },
+          { n: "Takimi Koji retro alley", what: "Showa-era food street, many choices", c: [1000, 3000] }
+        ] },
+      { t: "19:00", k: "train", n: "Midosuji Line → Namba", ll: [34.7025, 135.4980],
+        tr: { line: "Osaka Metro Midosuji Line", from: "Umeda", to: "Namba", plat: "Southbound", dep: "every ~3 min", arr: "+10 min", fare: 240, exit: "Exit 14 → Dotonbori", steps: ["4 stops south."] } }
+    ] },
+
+  /* ───────────── DAY 5 ───────────── */
+  { id: "day-5", date: "2027-01-11", tag: "Day 5", city: "Osaka", title: "Osaka Castle & Shinsaibashi",
+    wx: { hi: 10, lo: 3, txt: "Mostly dry", lat: 34.69, lng: 135.53 },
+    sun: "Sunset 17:12", walk: "≈ 9 km · 12k steps", cost: 1680,
+    wear: "Comfortable shoes — the castle grounds are big. Bring the passport for tax-free shopping.",
+    note: "Jan 11, 2027 is Coming of Age Day, a national holiday: expect crowds, and you may see people in furisode kimono.",
+    stops: [
+      { t: "08:45", k: "train", n: "Metro → Tanimachi 4-chome", ll: [34.6659, 135.5006],
+        tr: { line: "Osaka Metro Midosuji + Chuo Line", from: "Namba", to: "Tanimachi 4-chome", plat: "Midosuji northbound", dep: "every ~3 min", arr: "+20 min",
+          fare: 240, exit: "Exit 9 → Otemon Gate (main gate)",
+          steps: ["Midosuji Line north 2 stops to Hommachi.", "Change to the Chuo Line (green) east, 1 stop to Tanimachi 4-chome.", "Exit 9, walk 10 min to Otemon Gate."] } },
+      { t: "09:15", k: "place", n: "Osaka Castle", jp: "大阪城", w: ["Osaka_Castle"], ll: [34.6873, 135.5262],
+        h: "Main Tower 9:00–18:00 (last entry 17:30)", f: 1200, dur: "2 h",
+        climb: "Walk ≈ 2.5 km in the park · ↑ 8 floors of stairs inside (lift to 5F)",
+        d: "The park is free. Main Tower museum + 8th-floor observation deck.",
+        tip: "Nishinomaru Garden is closed on Mondays. Go at 9:00 to beat the queue." },
+      { t: "11:30", k: "food", n: "Lunch at JO-TERRACE OSAKA", ll: [34.6865, 135.5330],
+        d: "Food hall by Osakajokoen Station, on the castle's east side.",
+        eat: [
+          { n: "JO-TERRACE restaurants", what: "Ramen, udon, Osaka-style curry, cafés", c: [1000, 2000] }
+        ] },
+      { t: "13:00", k: "train", n: "Back to Shinsaibashi", ll: [34.6826, 135.5175],
+        tr: { line: "Osaka Metro Chuo + Midosuji Line", from: "Tanimachi 4-chome", to: "Shinsaibashi", plat: "Chuo westbound", dep: "every ~5 min", arr: "+15 min",
+          fare: 240, exit: "Exit 5/6 → Shinsaibashi-suji arcade", steps: ["Chuo Line to Hommachi.", "Midosuji Line south 1 stop to Shinsaibashi."] } },
+      { t: "13:30", k: "shop", n: "Shinsaibashi-suji & Amerikamura", jp: "心斎橋筋", w: ["Shinsaibashi-suji", "Shinsaibashi"], ll: [34.6730, 135.5014],
+        dur: "3 h",
+        d: "600 m covered shopping street running into Dotonbori. Don Quijote, Daimaru, drugstores, Uniqlo.",
+        tip: "Tax-free on purchases over ¥5,000 per store — show your passport at the till.",
+        eat: [
+          { n: "Rikuro Ojisan", what: "Jiggly Japanese cheesecake, fresh from the oven", c: [1000, 1200], note: "A whole cake — share it." },
+          { n: "Pablo", what: "Melty cheese tart", c: [300, 1500] }
+        ] },
+      { t: "16:30", k: "place", n: "Hōzen-ji & Hozenji Yokocho", jp: "法善寺横丁", w: ["Hōzen-ji", "Hozenji"], ll: [34.6681, 135.5030],
+        dur: "1 h",
+        d: "Tiny stone alley with a moss-covered Fudo-myoo statue — splash water on it and make a wish.",
+        eat: [
+          { n: "Meotozenzai", what: "Zenzai — sweet red-bean soup with mochi (two bowls for couples!)", c: [800, 1000] },
+          { n: "Hozenji Yokocho izakaya", what: "Oden, sake, Osaka small plates", c: [3000, 5000] }
+        ] },
+      { t: "18:30", k: "food", n: "Dinner in Namba", ll: [34.6680, 135.5010],
+        eat: [
+          { n: "Ichiran Dotonbori", what: "Tonkotsu ramen", c: [1200, 1600] },
+          { n: "Matsuzakagyu Yakiniku M", what: "Matsusaka-beef yakiniku", c: [6000, 12000], note: "Last-night splurge option; reserve." },
+          { n: "Daruma (Dotonbori)", what: "Kushikatsu", c: [2000, 3000] }
+        ] }
+    ] },
+
+  /* ───────────── DAY 6 ───────────── */
+  { id: "day-6", date: "2027-01-12", tag: "Fly home", city: "Osaka", title: "Namba Yasaka · fly home 19:00",
+    wx: { hi: 10, lo: 3, txt: "Mostly dry", lat: 34.66, lng: 135.50 },
+    sun: "Sunset 17:13", walk: "≈ 5 km", cost: 1490,
+    wear: "Travel outfit with a warm layer — the plane is cold. Pack souvenirs in the checked bag.",
+    stops: [
+      { t: "08:30", k: "food", n: "Breakfast", ll: [34.6659, 135.5006],
+        eat: [
+          { n: "Konbini breakfast", what: "Egg sando, onigiri, hot coffee", c: [500, 900] },
+          { n: "Kuromon Market", what: "Last tamagoyaki / fruit", c: [500, 1500] }
+        ] },
+      { t: "09:30", k: "place", n: "Namba Yasaka Shrine", jp: "難波八阪神社", w: ["Namba_Yasaka_Shrine", "Namba_Yasaka_Jinja"], ll: [34.6614, 135.4968],
+        h: "≈ 6:00–17:00", f: 0, dur: "30 min", leg: "Walk 10 min · 800 m from Namba",
+        d: "A 12-metre lion head whose mouth 'swallows' bad luck. Good for luck on studies and business." },
+      { t: "10:30", k: "hotel", n: "Check out · leave bags at the front desk", hotel: "osaka", ll: [34.6659, 135.5006] },
+      { t: "11:00", k: "shop", n: "Last shopping & lunch in Namba", ll: [34.6627, 135.5013], w: ["Namba_Parks"],
+        d: "Namba Parks, Takashimaya, Don Quijote for snacks and KitKats.",
+        eat: [
+          { n: "551 Hōrai (Namba main shop)", what: "Butaman — steamed pork buns", c: [500, 1000], note: "Eat them here — don't pack them (see must-buy note)." },
+          { n: "Wanaka Sennichimae", what: "Takoyaki", c: [600, 900] },
+          { n: "Mizuno / Kiji", what: "One more okonomiyaki", c: [1500, 2500] }
+        ] },
+      { t: "15:30", k: "hotel", n: "Collect bags", hotel: "osaka", ll: [34.6659, 135.5006] },
+      { t: "16:00", k: "train", n: "Nankai Rapi:t → Kansai Airport", ll: [34.6627, 135.5013], w: ["Rapi:t", "Nankai_50000_series"],
+        tr: { line: "Nankai Limited Express Rapi:t", from: "Nankai Namba (3F)", to: "Kansai-Airport", plat: "See board", dep: "16:00 (every ~30 min)", arr: "≈ 16:38",
+          fare: 1490, exit: "Follow 'Terminal 1' — walk 5 min",
+          steps: ["Nankai Namba ticket gates are on 3F above Namba City.", "Rapi:t: all seats reserved, ≈ 38 min, ¥1,490.",
+                  "Cheaper: Airport Express, ≈ 45 min, ≈ ¥970, no reservation.",
+                  "Get off at Kansai-Airport (last stop) → Terminal 1."] } },
+      { t: "16:45", k: "flight", n: "KIX Terminal 1 · check in", ll: [34.4347, 135.2440], w: ["Kansai_International_Airport"],
+        d: "Arrive ≈ 2 h 15 min before departure. Check-in counters are on 4F.",
+        tip: "Use up coins at the airport shops; keep ¥ notes for next trip." },
+      { t: "19:00", k: "flight", n: "Fly home · KIX → Manila", ll: [34.4320, 135.2304] }
+    ] }
+  ],
+
+  mustBuy: [
+    { n: "Yatsuhashi", where: "Honke Nishio — Sannenzaka (Day 1)", c: [700, 1500], note: "Kyoto's cinnamon mochi sweet. Unbaked (nama) keeps ~1 week." },
+    { n: "Shichimi spice", where: "Shichimiya Honpo — Sannenzaka (Day 1)", c: [700, 1500] },
+    { n: "Uji matcha & matcha sweets", where: "Kyoto — Gion Tsujiri, Nishiki Market", c: [1000, 3000] },
+    { n: "Ghibli goods", where: "Donguri Kyowakoku — Sannenzaka (Day 1)", c: [1000, 5000] },
+    { n: "Japan-only KitKats & snacks", where: "Don Quijote Dotonbori", c: [500, 2000] },
+    { n: "Drugstore skincare", where: "Shinsaibashi drugstores (tax-free)", c: [1000, 5000] },
+    { n: "Rikuro's cheesecake", where: "Namba / Shinsaibashi", c: [1000, 1200], note: "Eat it in Osaka — best warm." },
+    { n: "551 Hōrai butaman", where: "Namba", c: [500, 1000], note: "Eat in Japan. The Philippines restricts bringing pork products home — don't pack them." }
+  ],
+
+  packing: [
+    "Passport + Visit Japan Web QR codes",
+    "Yen cash (many small shops are cash-only) + coin purse",
+    "ICOCA / Suica in phone wallet",
+    "eSIM or pocket Wi-Fi",
+    "Thermal top & leggings (Heattech)",
+    "Down / puffer jacket",
+    "Scarf, gloves, beanie",
+    "Slip-on walking shoes",
+    "Small towel / handkerchief (many restrooms have no towels)",
+    "Small bag for trash (few public bins)",
+    "Power bank",
+    "Plug adapter check: Japan uses type A, 100 V",
+    "Medicines & lip balm (it's dry)"
+  ],
+
+  phrases: [
+    ["Thank you", "Arigatou gozaimasu"],
+    ["Excuse me / sorry", "Sumimasen"],
+    ["Check, please", "Okaikei onegaishimasu"],
+    ["Two people", "Futari desu"],
+    ["Where is …?", "… wa doko desu ka?"],
+    ["Can I pay by card?", "Kaado de ii desu ka?"]
+  ],
+
+  emergency: [
+    ["Police", "110"], ["Ambulance / fire", "119"],
+    ["Japan Visitor Hotline (24 h, English)", "+81 50-3816-2787"],
+    ["Philippine Embassy Tokyo", "+81 3-5562-1600"],
+    ["Philippine Consulate Osaka", "+81 6-6910-7881"]
+  ]
+};
