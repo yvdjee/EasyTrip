@@ -208,9 +208,138 @@ function viewDay(id) {
     <div class="box blue"><b>Wear:</b> ${esc(d.wear)}<br><span class="muted small">${esc(d.sun)}</span></div>
     ${d.note ? `<div class="box amber">${esc(d.note)}</div>` : ''}
   </div>
+  <div class="wrap">${routeCard(d)}</div>
   <section class="wrap tl" aria-label="Schedule">${d.stops.map((s, i) => stopCard(s, d, i, state(i))).join('')}</section>
   <div class="wrap actions">${idx > 0 ? `<a class="btn" href="#${DAYS[idx - 1].id}">← ${esc(DAYS[idx - 1].tag)}</a>` : ''}${idx < DAYS.length - 1 ? `<a class="btn dark" href="#${DAYS[idx + 1].id}">${esc(DAYS[idx + 1].tag)} →</a>` : ''}</div>
   <p class="foot">${esc(T.checked)}</p>`;
+}
+
+/* ---------- day route card: coloured legs, elevation, Google Maps hand-off ---------- */
+const LEG_COLORS = ['#1E3A6B', '#C8552B', '#2E7D5B', '#8A2E52', '#B08A1E', '#3F6FB5', '#6B4AA0', '#4A7A2E'];
+const RIDE = new Set(['train', 'bus', 'taxi', 'flight']);
+const hav = (a, b) => { const R = 6371e3, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+  const x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+const fmtKm = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
+
+/* Unique points of the day, in order (stops at the same spot are merged). */
+function dayPoints(d) {
+  const pts = [];
+  d.stops.forEach((s, i) => {
+    const ll = s.ll || T.hotels[s.hotel]?.ll; if (!ll) return;
+    const last = pts[pts.length - 1];
+    const rideType = s.ride || (RIDE.has(s.k) ? s.k : null);
+    if (last && hav(last.ll, ll) < 60) { last.names.push(s.n); last.ride = !!rideType; last.rideType = rideType; return; }
+    pts.push({ ll, names: [s.n], i, ride: !!rideType, rideType, t: s.t });
+  });
+  return pts;
+}
+/* Legs between points: on foot unless leaving a train/bus/taxi stop or longer than 3 km. */
+function dayLegs(pts) {
+  return pts.slice(1).map((p, k) => { const a = pts[k]; const straight = hav(a.ll, p.ll);
+    return { a, b: p, walk: !a.ride && straight < 3000, dist: straight * 1.25, geo: [a.ll, p.ll], color: LEG_COLORS[k % LEG_COLORS.length] }; });
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const shortName = n => cap(n.replace(/^(Walk to|Breakfast ·|Lunch (in|at)|Dinner (in)?|Check (in|out)[^·]*·|Back to the)\s*/i, '').split(' · ')[0]);
+
+/* Google Maps directions: up to 10 stops per link, so long days are split into parts. */
+function gmapsRoute(pts, mode) {
+  const parts = [];
+  for (let s = 0; s < pts.length - 1; s += 9) parts.push(pts.slice(s, Math.min(s + 10, pts.length)));
+  return parts.map(p => {
+    const c = x => `${x.ll[0]},${x.ll[1]}`;
+    const wp = p.slice(1, -1).map(c).join('|');
+    return `https://www.google.com/maps/dir/?api=1&origin=${c(p[0])}&destination=${c(p[p.length - 1])}${wp ? '&waypoints=' + encodeURIComponent(wp) : ''}&travelmode=${mode}`;
+  });
+}
+
+function routeCard(d) {
+  const pts = dayPoints(d); if (pts.length < 2) return '';
+  const legs = dayLegs(pts);
+  const allWalk = legs.every(l => l.walk);
+  const links = gmapsRoute(pts, allWalk ? 'walking' : 'driving');
+  return `
+  <section class="card routecard" aria-label="${esc(d.tag)} route">
+    <div class="rc-head"><h2 class="rc-title">${esc(d.tag)} route</h2>
+      <div class="rc-links"><a class="rc-link" href="#map-${d.id}">⤢ Zoom</a>
+      ${links.map((u, k) => `<a class="rc-link" href="${u}" target="_blank" rel="noopener">Open in Google Maps${links.length > 1 ? ` (part ${k + 1})` : ''} ↗</a>`).join('')}</div></div>
+    <div id="rmap" class="rmap" role="img" aria-label="Map of the day's stops"></div>
+    <div id="elev" class="elev"><span class="small muted">Elevation loads when online…</span></div>
+    <p id="rsum" class="rsum">${esc(summaryText(legs))}</p>
+    <ol class="legend">${pts.map((p, k) => `<li><b style="color:${k ? legs[k - 1].color : LEG_COLORS[0]}">${k + 1}</b> ${esc(shortName(p.names[0]))}${k ? `<span class="muted" data-leg="${k - 1}"> · ${legs[k - 1].walk ? fmtKm(legs[k - 1].dist) : 'by ' + legLabel(legs[k - 1])}</span>` : ''}</li>`).join('')}</ol>
+    ${!allWalk ? '<p class="small muted" style="margin:0">Solid lines = walking · dotted = train, bus or taxi. Google Maps opens all stops in order; switch to transit there for the train parts.</p>' : ''}
+  </section>`;
+}
+function legLabel(l) { return l.a.rideType === 'flight' ? 'air' : (l.a.rideType || 'train'); }
+function summaryText(legs, climb) {
+  const w = legs.filter(l => l.walk); const m = w.reduce((a, l) => a + l.dist, 0);
+  const rides = legs.length - w.length;
+  return `${fmtKm(m)} on foot between stops · ~${Math.round(m / 75)} min${climb ? ` · climbs ${climb.up} m, drops ${climb.down} m` : ''}${rides ? ` · ${rides} ride${rides > 1 ? 's' : ''}` : ''}`;
+}
+
+let routeMap = null;
+const routeCache = store.get('routes', {});
+async function footRoute(a, b) {
+  const key = `${a.join(',')};${b.join(',')}`;
+  if (routeCache[key]) return routeCache[key];
+  const r = await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`);
+  if (!r.ok) throw new Error('route');
+  const j = await r.json(); const rt = j.routes?.[0]; if (!rt) throw new Error('route');
+  const out = { dist: rt.distance, geo: rt.geometry.coordinates.map(c => [c[1], c[0]]) };
+  routeCache[key] = out; store.set('routes', routeCache); return out;
+}
+async function initRouteCard(d) {
+  const el = document.getElementById('rmap'); if (!el) return;
+  const pts = dayPoints(d); const legs = dayLegs(pts);
+  if (routeMap) { routeMap.remove(); routeMap = null; }
+  if (window.L) {
+    routeMap = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(routeMap);
+    routeMap.fitBounds(L.latLngBounds(pts.map(p => p.ll)).pad(0.12));
+  }
+  const lines = legs.map(l => routeMap && L.polyline(l.geo, { color: l.color, weight: l.walk ? 5 : 3, opacity: .9, dashArray: l.walk ? null : '2 8' }).addTo(routeMap));
+  pts.forEach((p, k) => routeMap && L.marker(p.ll, { icon: L.divIcon({ className: '', html: `<div class="rpin" style="background:${k ? legs[k - 1].color : LEG_COLORS[0]}"><span>${k + 1}</span></div>`, iconSize: [26, 34], iconAnchor: [13, 32] }) })
+    .bindPopup(`<b>${k + 1}. ${esc(p.names.join(' / '))}</b>${p.t ? '<br>' + esc(p.t) : ''}`).addTo(routeMap));
+
+  /* real walking paths */
+  let online = true;
+  await Promise.all(legs.map(async (l, k) => {
+    if (!l.walk) return;
+    try { const r = await footRoute(l.a.ll, l.b.ll); l.dist = r.dist; l.geo = r.geo; lines[k]?.setLatLngs(r.geo);
+      const s = document.querySelector(`[data-leg="${k}"]`); if (s) s.textContent = ' · ' + fmtKm(r.dist);
+    } catch (e) { console.warn("route", l.a.names[0], e.message); online = false; }
+  }));
+  const sum = document.getElementById('rsum'); if (sum) sum.textContent = summaryText(legs);
+  if (!online) return;
+
+  /* elevation along the walking legs (Open-Meteo, ~90 m terrain model) */
+  try {
+    const ckey = 'elev:' + d.id + ':' + legs.map(l => l.walk ? Math.round(l.dist) : 0).join('-');
+    let prof = store.get(ckey, null);
+    if (!prof) {
+      const samples = []; let acc = 0;
+      legs.filter(l => l.walk).forEach(l => { for (let i = 0; i < l.geo.length; i++) { if (i) acc += hav(l.geo[i - 1], l.geo[i]); samples.push({ ll: l.geo[i], x: acc }); } });
+      const total = acc || 1; const N = Math.min(100, samples.length); const pick = [];
+      for (let i = 0; i < N; i++) { const target = total * i / (N - 1 || 1); pick.push(samples.reduce((b, s) => Math.abs(s.x - target) < Math.abs(b.x - target) ? s : b)); }
+      const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${pick.map(p => p.ll[0].toFixed(5)).join(',')}&longitude=${pick.map(p => p.ll[1].toFixed(5)).join(',')}`);
+      if (!r.ok) return;
+      const j = await r.json(); prof = pick.map((p, i) => [p.x, j.elevation[i]]); store.set(ckey, prof);
+    }
+    let up = 0, down = 0; for (let i = 1; i < prof.length; i++) { const dz = prof[i][1] - prof[i - 1][1]; if (dz > 0) up += dz; else down -= dz; }
+    if (sum) sum.textContent = summaryText(legs, { up: Math.round(up), down: Math.round(down) });
+    drawElevation(prof);
+  } catch (e) { console.warn("elevation", e); }
+}
+function drawElevation(prof) {
+  const box = document.getElementById('elev'); if (!box || prof.length < 2) return;
+  const W = box.clientWidth || 320, H = 72, P = 4;
+  const xs = prof.map(p => p[0]), zs = prof.map(p => p[1]);
+  const x0 = xs[0], x1 = xs[xs.length - 1] || 1, zmin = Math.min(...zs), zmax = Math.max(...zs), zr = Math.max(zmax - zmin, 10);
+  const X = x => P + (x - x0) / (x1 - x0 || 1) * (W - 2 * P), Y = z => H - P - (z - zmin) / zr * (H - 2 * P - 14);
+  const line = prof.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+  box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Elevation from ${Math.round(zmin)} to ${Math.round(zmax)} metres">
+    <path d="${line}L${X(x1)},${H}L${X(x0)},${H}Z" fill="var(--bluesoft)"/><path d="${line}" fill="none" stroke="var(--blue)" stroke-width="2"/>
+    <text x="${P + 2}" y="${H - 6}" font-size="11" fill="var(--muted)">${Math.round(zmin)} m</text>
+    <text x="${W - P - 2}" y="12" font-size="11" text-anchor="end" fill="var(--muted)">${Math.round(zmax)} m</text></svg>`;
 }
 
 let mapObj = null;
@@ -315,10 +444,12 @@ function route() {
   else if (h === 'pack') { html = viewPack(); tab = 'pack'; }
   else { html = viewHome(); tab = 'home'; }
   if (tab !== 'map' && mapObj) { mapObj.remove(); mapObj = null; }
+  if (routeMap) { routeMap.remove(); routeMap = null; }
   $view.innerHTML = html;
   document.querySelectorAll('.tabs a').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   document.querySelector('.chips [aria-current=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   wirePhotos();
+  if (tab === 'day') { const dd = DAYS.find(x => x.id === h); if (dd) initRouteCard(dd); }
   if (tab === 'day') {
     const now = document.querySelector('.stop.now');
     if (now) setTimeout(() => now.scrollIntoView({ block: 'start' }), 50); else window.scrollTo(0, 0);

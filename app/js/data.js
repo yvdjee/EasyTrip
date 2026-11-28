@@ -27,7 +27,7 @@ window.TRIP = {
     sun: "Sunset 17:03", walk: "≈ 2 km", cost: 4600,
     wear: "Wear your warm layers on the plane — it's about 5°C when you land. Keep a jacket in your hand-carry.",
     stops: [
-      { t: "12:30", k: "flight", n: "Manila (NAIA T3) → Kansai Airport", ll: [34.4320, 135.2304], w: ["Kansai_International_Airport"],
+      { t: "12:30", k: "flight", n: "Manila (NAIA T3) → Kansai Airport", ll: [34.4347, 135.2440], w: ["Kansai_International_Airport"],
         d: "Depart NAIA Terminal 3. Land at KIX Terminal 1 around 18:20 Japan time (1 h ahead of Manila).",
         tip: "Fill in Visit Japan Web before you fly and screenshot both QR codes (immigration + customs)." },
       { t: "18:20", k: "place", n: "Land · immigration & customs", ll: [34.4347, 135.2440],
@@ -194,7 +194,7 @@ window.TRIP = {
           { n: "Inoda Coffee Honten", what: "\"Kyoto breakfast\" set — egg sandwich, ham, coffee", c: [1500, 2500], note: "Classic 1940 café, 10 min walk." },
           { n: "Hotel breakfast", what: "Italian-style buffet at the hotel", c: [2000, 2500] }
         ] },
-      { t: "10:30", k: "hotel", n: "Check out (by 11:00) → taxi to Kyoto Station", hotel: "kyoto", ll: [35.0083, 135.7697],
+      { t: "10:30", k: "hotel", n: "Check out (by 11:00) → taxi to Kyoto Station", hotel: "kyoto", ride: "taxi", ll: [35.0083, 135.7697],
         d: "With luggage, a taxi (≈ ¥2,000, 15 min) is much easier than the bus.", cost: 1000 },
       { t: "11:15", k: "train", n: "Kintetsu Kyoto → Kintetsu-Nara", ll: [34.9846, 135.7571],
         tr: { line: "Kintetsu Kyoto Line", from: "Kyoto (Kintetsu)", to: "Kintetsu-Nara", plat: "Kintetsu · south side", dep: "every ~15 min", arr: "+35–45 min",
@@ -361,7 +361,7 @@ window.TRIP = {
       { t: "16:45", k: "flight", n: "KIX Terminal 1 · check in", ll: [34.4347, 135.2440], w: ["Kansai_International_Airport"],
         d: "Arrive ≈ 2 h 15 min before departure. Check-in counters are on 4F.",
         tip: "Use up coins at the airport shops; keep ¥ notes for next trip." },
-      { t: "19:00", k: "flight", n: "Fly home · KIX → Manila", ll: [34.4320, 135.2304] }
+      { t: "19:00", k: "flight", n: "Fly home · KIX → Manila", ll: [34.4347, 135.2440] }
     ] }
   ],
 

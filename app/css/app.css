@@ -155,3 +155,18 @@ td:last-child{text-align:right;white-space:nowrap;font-weight:600}
 .foot{font-size:12px;color:var(--muted);text-align:center;padding:12px 18px 24px}
 @media (min-width:721px){.hero{border-radius:0 0 20px 20px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* day route card */
+.routecard{display:flex;flex-direction:column;gap:10px}
+.rc-head{display:flex;flex-direction:column;gap:2px}
+.rc-links{display:flex;flex-wrap:wrap;gap:0 16px}
+.rc-title{font-family:var(--sans);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--blue)}
+.rc-link{font-size:14px;font-weight:600;text-decoration:none;color:var(--ink);min-height:36px;display:inline-flex;align-items:center}
+.rmap{height:300px;border-radius:12px;overflow:hidden;background:#E9E6E0;z-index:1}
+.rpin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.35)}
+.rpin{color:#fff;font:700 12px var(--sans)}
+.rpin span{display:inline-block;transform:rotate(45deg)}
+.elev{min-height:24px}.elev svg{display:block;width:100%}
+.rsum{margin:0;font-size:14px}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}
+.legend b{margin-right:4px}
