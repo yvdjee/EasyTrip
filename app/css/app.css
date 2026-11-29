@@ -178,3 +178,23 @@ td:last-child{text-align:right;white-space:nowrap;font-weight:600}
 :root[data-theme=dark] .leaflet-popup-content-wrapper,:root[data-theme=dark] .leaflet-popup-tip{background:#1B1F2A;color:#ECE8E1}
 :root[data-theme=dark] .leaflet-control-attribution{background:rgba(27,31,42,.8)!important;color:#A3A9B7}
 :root[data-theme=dark] .legend b{filter:brightness(1.9) saturate(.9)}
+
+/* luggage delivery */
+.lug{display:flex;flex-direction:column;gap:10px;border-top:1px dashed var(--line);padding-top:10px}
+.lug h4{margin:4px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--blue)}
+.lug-route{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:14px}
+.lug-need{margin:0;padding-left:18px;font-size:13px;line-height:1.5}
+.lug-opt{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.lug-opt.rec{border:2px solid var(--green)}
+.lug-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+.lug-facts div{background:var(--bluesoft);border-radius:8px;padding:6px 8px}
+.lug-facts small{display:block;font-size:11px;color:var(--muted)}
+.lug-facts b{display:block;font-size:13px;overflow-wrap:break-word}
+.lug-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.lug-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.lug-form input,.lug-form select{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
+.lug .badge{flex:none}
+.lug-route>span:first-child{flex:1}
+.lug-more{display:flex;flex-direction:column;gap:8px}
+.lug-more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14px;color:var(--blue)}
+.lug-more .lug-opt{margin-top:8px}

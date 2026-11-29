@@ -58,7 +58,8 @@ const ICON = {
   shop: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
   pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
-  loc: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'
+  loc: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  luggage: '<rect x="6" y="7" width="12" height="13" rx="2"/><path d="M9 7V4h6v3M10 11v5M14 11v5M8 20v1.5M16 20v1.5"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ICON.place}</svg>`;
 const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -73,7 +74,7 @@ const themeSwitch = () => `<div class="theme" role="group" aria-label="Theme">
   <button type="button" data-theme-btn="light" aria-pressed="${theme() === 'light'}">${SUN}Light</button>
   <button type="button" data-theme-btn="dark" aria-pressed="${theme() === 'dark'}">${MOON}Dark</button></div>`;
 applyTheme(theme());
-const KIND = { flight: 'Flight', train: 'Train', bus: 'Bus', taxi: 'Taxi / transfer', walk: 'Walk', place: 'Visit', food: 'Eat', hotel: 'Hotel', shop: 'Shop' };
+const KIND = { flight: 'Flight', train: 'Train', bus: 'Bus', taxi: 'Taxi / transfer', walk: 'Walk', place: 'Visit', food: 'Eat', hotel: 'Hotel', shop: 'Shop', luggage: 'Luggage delivery' };
 
 /* ---------- weather ---------- */
 const WMO = c => c === 0 ? 'Clear' : c <= 2 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c <= 48 ? 'Fog' : c <= 57 ? 'Drizzle' : c <= 67 ? 'Rain' : c <= 77 ? 'Snow' : c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Storm';
@@ -176,6 +177,45 @@ function viewHome() {
   <p class="foot">${esc(T.checked)}</p>`;
 }
 
+/* ---------- luggage delivery: options + per-phone booking tracker ---------- */
+const LUG_STEPS = [['booked', 'Booked online'], ['told', 'Front desk told / bags tagged'], ['dropped', 'Bags handed over'], ['received', 'Bags received']];
+const lugPlace = k => k === 'kix' ? 'Kansai Airport (JAL ABC counter)' : (T.hotels[k]?.n || k);
+const lugState = id => Object.assign({ svc: '', ref: '', bags: 2, steps: {} }, store.get('lug:' + id, {}));
+function lugStatus(id) {
+  const st = lugState(id).steps;
+  return st.received ? ['Delivered', 'g'] : st.dropped ? ['On its way', ''] : st.booked ? ['Booked', ''] : ['Not booked yet', 'r'];
+}
+function luggageBlock(L) {
+  if (!L) return '';
+  const st = lugState(L.id); const [label, cls] = lugStatus(L.id);
+  return `
+  <div class="lug">
+    <div class="lug-route"><span><b>${esc(lugPlace(L.from))}</b> → <b>${esc(lugPlace(L.to))}</b></span><span class="badge ${cls}" data-lug-badge="${esc(L.id)}">${esc(label)}</span></div>
+    ${L.optional ? '<p class="small muted" style="margin:0">Optional — only if you want to skip collecting the bags later.</p>' : ''}
+    <h4>Before the day</h4>
+    <ul class="lug-need">${L.need.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    <h4>Delivery services</h4>
+    ${(() => { const card = o => `
+      <div class="lug-opt${o.rec ? ' rec' : ''}">
+        <div class="spread"><b>${esc(o.n)}</b>${o.rec ? '<span class="badge g">Recommended</span>' : ''}</div>
+        <p class="small" style="margin:0">${esc(o.how)}</p>
+        <div class="lug-facts"><div><small>Drop-off</small><b>${esc(o.cutoff)}</b></div><div><small>Arrives</small><b>${esc(o.arrives)}</b></div><div><small>Price</small><b>${esc(o.price)}</b></div></div>
+        ${o.warn ? `<p class="small" style="margin:0;color:var(--amber)"><b>Check:</b> ${esc(o.warn)}</p>` : ''}
+        ${o.url ? `<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener">${icon('ext')}Book / details</a>` : ''}
+      </div>`;
+      const rec = L.options.filter(o => o.rec), rest = L.options.filter(o => !o.rec);
+      return rec.map(card).join('') + (rest.length ? `<details class="lug-more"><summary>Other options (${rest.length})</summary>${rest.map(card).join('')}</details>` : ''); })()}
+    <h4>Our booking</h4>
+    <div class="lug-form">
+      <label>Service<select data-lug="${esc(L.id)}" data-f="svc"><option value="">Choose…</option>${L.options.map(o => `<option${st.svc === o.n ? ' selected' : ''}>${esc(o.n)}</option>`).join('')}<option${st.svc === 'Other' ? ' selected' : ''}>Other</option></select></label>
+      <label>Booking no.<input data-lug="${esc(L.id)}" data-f="ref" value="${esc(st.ref)}" placeholder="e.g. AP-123456" autocomplete="off"></label>
+      <label>Bags<input data-lug="${esc(L.id)}" data-f="bags" type="number" min="1" max="9" inputmode="numeric" value="${esc(st.bags)}"></label>
+    </div>
+    ${LUG_STEPS.map(([k, t]) => `<label class="check${st.steps[k] ? ' done' : ''}"><input type="checkbox" data-lug="${esc(L.id)}" data-step="${k}"${st.steps[k] ? ' checked' : ''}><span class="t"><b>${esc(t)}</b></span></label>`).join('')}
+    <p class="small muted" style="margin:0">Saved on this phone. Show the booking no. and hotel name to the front desk.</p>
+  </div>`;
+}
+
 function stopCard(s, d, i, state) {
   const h = s.hotel ? T.hotels[s.hotel] : null;
   const ll = s.ll || h?.ll;
@@ -196,6 +236,8 @@ function stopCard(s, d, i, state) {
       ${badges ? `<div class="badges">${badges}</div>` : ''}
       ${s.d ? `<p class="desc">${esc(s.d)}</p>` : ''}
       ${h ? `<p class="desc"><b>${esc(h.n)}</b><br><span class="muted small">${esc(h.addr)} · ${esc(h.note)}</span></p>` : ''}
+      ${s.lug ? luggageBlock(T.luggage?.find(x => x.id === s.lug)) : ''}
+      ${s.lugEnd ? `<a class="badge ${lugStatus(s.lugEnd)[1]}" style="text-decoration:none;align-self:flex-start" href="#pack">Luggage: ${esc(lugStatus(s.lugEnd)[0])}</a>` : ''}
       ${s.climb ? `<div class="climb">${esc(s.climb)}</div>` : ''}
       ${tr ? `
       <div class="train">
@@ -456,6 +498,9 @@ function viewPack() {
   <div class="wrap list">
     <h1 style="font-size:30px">Must-buy</h1>
     ${checklist('buy', T.mustBuy, b => `<b>${esc(b.n)}</b><br><span class="small muted">${esc(b.where)} · ${esc(range(b.c))} (${esc(rangePhp(b.c))})</span>${b.note ? `<br><span class="small" style="color:var(--redink)">${esc(b.note)}</span>` : ''}`)}
+    <h2 class="section-title">Luggage delivery</h2>
+    ${(T.luggage || []).map(L => { const d = DAYS.find(x => x.id === L.day); const [lab, cls] = lugStatus(L.id); const st = lugState(L.id);
+      return `<a class="card spread" style="text-decoration:none" href="#${L.day}"><span><b>${esc(L.title)}</b>${L.optional ? ' <span class="small muted">(optional)</span>' : ''}<br><span class="small muted">${esc(d ? d.tag + ' · ' + fmtDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' }) : '')}${st.ref ? ' · #' + esc(st.ref) : ''}${st.svc ? ' · ' + esc(st.svc) : ''}</span></span><span class="badge ${cls}">${esc(lab)}</span></a>`; }).join('')}
     <h2 class="section-title">Packing for January</h2>
     ${checklist('pack', T.packing, p => `<b>${esc(p)}</b>`)}
     <h2 class="section-title">Handy phrases</h2>
@@ -503,6 +548,14 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.key) { const s = store.get(t.dataset.key, {}); s[t.dataset.i] = t.checked; store.set(t.dataset.key, s); t.closest('.check').classList.toggle('done', t.checked); }
+  if (t.dataset.lug) {
+    const st = lugState(t.dataset.lug);
+    if (t.dataset.step) { st.steps[t.dataset.step] = t.checked; t.closest('.check')?.classList.toggle('done', t.checked); }
+    else st[t.dataset.f] = t.dataset.f === 'bags' ? Math.max(1, Math.min(9, parseInt(t.value, 10) || 1)) : t.value.trim();
+    store.set('lug:' + t.dataset.lug, st);
+    const [lab, cls] = lugStatus(t.dataset.lug);
+    document.querySelectorAll(`[data-lug-badge="${t.dataset.lug}"]`).forEach(b => { b.textContent = lab; b.className = 'badge ' + cls; });
+  }
   if (t.id === 'rate') { const v = parseFloat(t.value); if (v > 0) { store.set('rate', v); } }
 });
 let qTimer;

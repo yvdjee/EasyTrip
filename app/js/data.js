@@ -184,33 +184,45 @@ window.TRIP = {
     ] },
 
   /* ───────────── DAY 3 ───────────── */
-  { id: "day-3", date: "2027-01-09", tag: "Day 3", city: "Nara", title: "Check out · Nara deer & Daibutsu",
+  { id: "day-3", date: "2027-01-09", tag: "Day 3", city: "Nara", title: "Hands-free to Nara · bags go to Osaka",
     wx: { hi: 9, lo: 0, txt: "Frosty morning, sunny", lat: 34.69, lng: 135.84 },
-    sun: "Sunset 17:10", walk: "≈ 9 km · 13k steps", cost: 4600,
+    sun: "Sunset 17:10", walk: "≈ 10 km · 14k steps", cost: 2470,
     wear: "Same winter layers. Backpack-friendly clothes — deer will nibble paper bags and maps!",
     stops: [
-      { t: "08:30", q: "Inoda Coffee Honten, Kyoto", mode: "walking", k: "food", n: "Kyoto breakfast", ll: [35.0080, 135.7620],
+      { t: "07:30", q: "Inoda Coffee Honten, Kyoto", mode: "walking", k: "food", n: "Early Kyoto breakfast", ll: [35.0080, 135.7620],
+        d: "Early start so the bags are at the front desk before the 9:00 pickup cut-off.",
         eat: [
-          { n: "Inoda Coffee Honten", what: "\"Kyoto breakfast\" set — egg sandwich, ham, coffee", c: [1500, 2500], note: "Classic 1940 café, 10 min walk." },
-          { n: "Hotel breakfast", what: "Italian-style buffet at the hotel", c: [2000, 2500] }
+          { n: "Inoda Coffee Honten", what: "\"Kyoto breakfast\" set — egg sandwich, ham, coffee", c: [1500, 2500], note: "Classic 1940 café, opens early, 10 min walk." },
+          { n: "Hotel breakfast", what: "Buffet at the hotel", c: [2000, 2500] }
         ] },
-      { t: "10:30", go: {"from": "Hotel Resol Kyoto Kawaramachi Sanjo, 59-1 Daikokucho, Nakagyo Ward, Kyoto 604-8031", "to": "Kyoto Station", "mode": "driving"}, k: "hotel", n: "Check out (by 11:00) → taxi to Kyoto Station", hotel: "kyoto", ride: "taxi", ll: [35.0081, 135.7694],
-        d: "With luggage, a taxi (≈ ¥2,000, 15 min) is much easier than the bus.", cost: 1000 },
-      { t: "11:15", k: "train", n: "Kintetsu Kyoto → Kintetsu-Nara", ll: [34.9846, 135.7571],
+      { t: "08:45", k: "luggage", lug: "kyoto-osaka", n: "Check out · hand bags to the front desk", hotel: "kyoto", ll: [35.0081, 135.7694],
+        d: "Leave the suitcases at the Hotel Resol front desk for same-day delivery to your Osaka hotel. Keep a day bag with passport, chargers, medicines and valuables." },
+      { t: "09:15", k: "train", n: "Subway to Kyoto Station", ll: [35.0105, 135.7681],
+        tr: { line: "Kyoto Subway Tozai Line + Karasuma Line", fromQ: "Kyoto Shiyakusho-mae Station", toQ: "Kyoto Station", from: "Kyoto Shiyakusho-mae", to: "Kyoto", plat: "Tozai westbound", dep: "every ~7 min", arr: "+15 min",
+          fare: 260, exit: "Follow 'Kintetsu Line' signs to the south (Hachijo) side",
+          steps: ["Walk 4 min from the hotel to Kyoto Shiyakusho-mae Station.",
+                  "Tozai Line westbound 1 stop to Karasuma Oike.",
+                  "Change to the Karasuma Line southbound, 3 stops to Kyoto.",
+                  "Inside Kyoto Station follow the Kintetsu Line signs (south side). No luggage, so no taxi needed."] } },
+      { t: "10:00", k: "train", n: "Kintetsu Kyoto → Kintetsu-Nara", ll: [34.9846, 135.7571],
         tr: { line: "Kintetsu Kyoto Line", fromQ: "Kintetsu Kyoto Station", toQ: "Kintetsu-Nara Station", from: "Kyoto (Kintetsu)", to: "Kintetsu-Nara", plat: "Kintetsu · south side", dep: "every ~15 min", arr: "+35–45 min",
           fare: 1280, exit: "Exit toward Nara Park (Higashi-muki shopping street)",
           steps: ["Kintetsu has its own gates on the south side of Kyoto Station — follow the Kintetsu Line signs.",
                   "Limited Express: ≈ 35 min, ¥1,280 (¥760 fare + ¥520 reserved seat). Buy the seat ticket at the counter or machine.",
                   "Cheaper: Express, ≈ 45 min, ¥760, no seat ticket. Check it goes to Kintetsu-Nara — some need a change at Yamato-Saidaiji.",
                   "Kintetsu-Nara is the last stop."] } },
-      { t: "12:00", q: "Kintetsu-Nara Station", mode: "walking", k: "food", n: "Lockers & lunch near Kintetsu-Nara", ll: [34.6840, 135.8280], w: ["Kintetsu-Nara_Station"],
-        d: "Big suitcases fit the large coin lockers inside the station (≈ ¥700–900, IC cards accepted). If full, use the shops' luggage counters on Higashi-muki street.",
+      { t: "10:45", q: "Kofuku-ji, Nara", mode: "walking", k: "place", n: "Kōfuku-ji & Nara Park deer", jp: "興福寺・奈良公園", w: ["Kōfuku-ji", "Kofuku-ji", "Nara_Park"], ll: [34.6830, 135.8320],
+        f: 0, dur: "1 h", leg: "Walk 5 min from the station",
+        d: "Temple grounds are free and full of deer. With no luggage you get this extra morning in Nara.",
+        tip: "The famous five-storey pagoda is under long-term restoration, so expect scaffolding." },
+      { t: "12:00", q: "Higashimuki Shopping Street, Nara", mode: "walking", k: "food", n: "Lunch near Kintetsu-Nara", ll: [34.6840, 135.8280],
+        d: "Higashi-muki shopping street, next to the station.",
         eat: [
           { n: "Nakatanidou", what: "Yomogi mochi — watch the high-speed pounding show", c: [200, 400], note: "Eat it warm." },
           { n: "Kamameshi Shizuka", what: "Kamameshi — rice cooked in an iron pot", c: [1500, 2500] },
           { n: "Izasa Nakatani Honpo", what: "Kakinoha-zushi — sushi wrapped in persimmon leaves", c: [1500, 2500] }
         ] },
-      { t: "13:15", go: {"from": "Kintetsu-Nara Station", "to": "Kasuga Taisha", "mode": "transit"}, k: "bus", n: "Bus to Kasuga Taisha Honden", ll: [34.6836, 135.8290],
+{ t: "13:15", go: {"from": "Kintetsu-Nara Station", "to": "Kasuga Taisha", "mode": "transit"}, k: "bus", n: "Bus to Kasuga Taisha Honden", ll: [34.6836, 135.8290],
         d: "From the Kintetsu-Nara bus stops take the bus bound for Kasuga Taisha Honden (last stop) ≈ 10 min, ≈ ¥250, IC card OK.",
         tip: "Or walk 25 min through Nara Park — you'll meet deer all the way." },
       { t: "13:30", q: "Kasuga Taisha", k: "place", n: "Kasuga Taisha", jp: "春日大社", w: ["Kasuga-taisha"], ll: [34.6814, 135.8484],
@@ -223,12 +235,13 @@ window.TRIP = {
         h: "8:00–17:00 (Nov–Mar)", f: 800, dur: "1 h", leg: "Walk 15 min · 1.1 km · downhill",
         d: "World's largest bronze Buddha inside a giant wooden hall.",
         tip: "Crawl through the hole in the pillar behind the Buddha — said to bring enlightenment. Deer crackers (shika senbei) ≈ ¥200." },
-      { t: "16:30", q: "Kintetsu-Nara Station", mode: "walking", k: "walk", n: "Walk back, collect bags", ll: [34.6840, 135.8280], leg: "Walk 15 min · 1.2 km" },
+      { t: "16:30", q: "Kintetsu-Nara Station", mode: "walking", k: "walk", n: "Walk back to Kintetsu-Nara", ll: [34.6840, 135.8280], leg: "Walk 15 min · 1.2 km" },
       { t: "17:15", k: "train", n: "Kintetsu Nara → Osaka-Namba", ll: [34.6840, 135.8280],
         tr: { line: "Kintetsu Nara Line", fromQ: "Kintetsu-Nara Station", toQ: "Osaka Namba Station (Kintetsu)", from: "Kintetsu-Nara", to: "Osaka-Namba", plat: "Any", dep: "every ~10 min", arr: "+40 min",
           fare: 680, exit: "Osaka-Namba → follow signs to your hotel",
           steps: ["Rapid Express / Express: ≈ 40 min, ¥680, no seat ticket.", "Limited Express (reserved): faster, ¥1,460 total.", "Osaka-Namba is the last stop."] } },
-      { t: "18:15", mode: "walking", k: "hotel", n: "Check in · Osaka hotel", hotel: "osaka", ll: [34.6659, 135.5006] },
+      { t: "18:15", mode: "walking", k: "hotel", lugEnd: "kyoto-osaka", n: "Check in · Osaka hotel", hotel: "osaka", ll: [34.6659, 135.5006],
+        d: "Your suitcases should be waiting at the front desk — tick them off in the luggage tracker." },
       { t: "19:00", q: "Dotonbori, Osaka", mode: "walking", k: "place", n: "Dōtonbori night", jp: "道頓堀", w: ["Dōtonbori", "Dotonbori"], ll: [34.6687, 135.5013],
         leg: "Walk 5–10 min",
         d: "Neon, the Glico running man and the giant crab. Osaka is all about eating — \"kuidaore\", eat till you drop.",
@@ -340,6 +353,8 @@ window.TRIP = {
           { n: "Konbini breakfast", what: "Egg sando, onigiri, hot coffee", c: [500, 900] },
           { n: "Kuromon Market", what: "Last tamagoyaki / fruit", c: [500, 1500] }
         ] },
+      { t: "08:45", k: "luggage", lug: "osaka-kix", n: "Optional: send bags to the airport", hotel: "osaka", ll: [34.6659, 135.5006],
+        d: "If you book this, the bags go straight to Kansai Airport and you skip the 15:30 trip back to the hotel." },
       { t: "09:30", mode: "walking", q: "Namba Yasaka Shrine, Osaka", k: "place", n: "Namba Yasaka Shrine", jp: "難波八阪神社", w: ["Namba_Yasaka_Shrine", "Namba_Yasaka_Jinja"], ll: [34.6614, 135.4968],
         h: "≈ 6:00–17:00", f: 0, dur: "30 min", leg: "Walk 10 min · 800 m from Namba",
         d: "A 12-metre lion head whose mouth 'swallows' bad luck. Good for luck on studies and business." },
@@ -351,7 +366,7 @@ window.TRIP = {
           { n: "Wanaka Sennichimae", what: "Takoyaki", c: [600, 900] },
           { n: "Mizuno / Kiji", what: "One more okonomiyaki", c: [1500, 2500] }
         ] },
-      { t: "15:30", mode: "walking", k: "hotel", n: "Collect bags", hotel: "osaka", ll: [34.6659, 135.5006] },
+      { t: "15:30", mode: "walking", k: "hotel", n: "Collect bags (skip if sent to the airport)", hotel: "osaka", ll: [34.6659, 135.5006] },
       { t: "16:00", k: "train", n: "Nankai Rapi:t → Kansai Airport", ll: [34.6627, 135.5013], w: ["Rapi:t", "Nankai_50000_series"],
         tr: { line: "Nankai Limited Express Rapi:t", fromQ: "Nankai Namba Station", toQ: "Kansai Airport Station", from: "Nankai Namba (3F)", to: "Kansai-Airport", plat: "See board", dep: "16:00 (every ~30 min)", arr: "≈ 16:38",
           fare: 1490, exit: "Follow 'Terminal 1' — walk 5 min",
@@ -363,6 +378,32 @@ window.TRIP = {
         tip: "Use up coins at the airport shops; keep ¥ notes for next trip." },
       { t: "19:00", noDir: true, k: "flight", n: "Fly home · KIX → Manila", ll: [34.4347, 135.2440] }
     ] }
+  ],
+
+  /* Luggage delivery between hotels. Prices and cut-offs from the providers' listings (checked Nov 2026). */
+  luggage: [
+    { id: "kyoto-osaka", day: "day-3", date: "2027-01-09", title: "Kyoto hotel → Osaka hotel", from: "kyoto", to: "osaka",
+      need: ["Book at least 1 day ahead (by Jan 8).", "Your Osaka hotel's name, address and the booking name.",
+             "Tell the Hotel Resol front desk at check-in on Jan 6 that a courier will collect bags on Jan 9.",
+             "Keep passport, chargers, medicines and valuables in your day bag."],
+      options: [
+        { n: "Airporter — hotel to hotel", rec: true, how: "Leave bags at the Hotel Resol front desk and tell staff \"Airporter\" will collect them.",
+          cutoff: "Front desk by 9:00 AM", arrives: "Same day, at your Osaka hotel", price: "≈ US$12 per bag", url: "https://www.veltra.com/en/asia/japan/osaka/a/186371" },
+        { n: "Suitcase Express Japan", how: "Leave bags at the front desk and say you booked \"Suitcase Express Japan\" delivery. Status updates by email.",
+          cutoff: "Front desk by 10:00 AM", arrives: "Same day, at your Osaka hotel", price: "See listing", url: "https://www.kkday.com/en/product/570982" },
+        { n: "Hands Free Kyoto counter (Kyoto Station)", how: "Carry bags to the city's luggage counter at Kyoto Station and send them to Osaka.",
+          cutoff: "Counter by 2:00 PM", arrives: "Same day, Osaka City hotels", price: "¥2,400 booked ahead / ¥2,500 walk-in, per bag", url: "https://hands-free.kyoto.travel/service?lang=en",
+          warn: "This counter has run on set dates only — check it is open on Jan 9." },
+        { n: "Yamato TA-Q-BIN from the front desk", how: "The front desk fills in a waybill for you. Cheapest and very reliable.",
+          cutoff: "Ask the front desk", arrives: "Usually the NEXT day", price: "≈ ¥2,000–2,600 per suitcase",
+          warn: "You'd be without your bags on the night of Jan 9." }
+      ] },
+    { id: "osaka-kix", day: "day-6", date: "2027-01-12", optional: true, title: "Osaka hotel → Kansai Airport", from: "osaka", to: "kix",
+      need: ["Book at least 1 day ahead (by Jan 11).", "Your flight number and departure time (19:00).", "Keep anything you need for the day in your day bag."],
+      options: [
+        { n: "Airporter — hotel to KIX", rec: true, how: "Leave bags at the Osaka hotel front desk; collect them at the JAL ABC counter in KIX before check-in.",
+          cutoff: "Front desk by 9:00 AM", arrives: "Same day, JAL ABC counter at KIX", price: "≈ US$14 per bag", url: "https://www.veltra.com/en/asia/japan/osaka/a/186371" }
+      ] }
   ],
 
   mustBuy: [
@@ -378,6 +419,7 @@ window.TRIP = {
 
   packing: [
     "Passport + Visit Japan Web QR codes",
+    "Book luggage delivery for Jan 9 (Kyoto → Osaka) at least a day ahead",
     "Yen cash (many small shops are cash-only) + coin purse",
     "ICOCA / Suica in phone wallet",
     "eSIM or pocket Wi-Fi",
