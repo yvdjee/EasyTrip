@@ -46,6 +46,18 @@ const ICON = {
   loc: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ICON.place}</svg>`;
+const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+const theme = () => store.get('theme', 'light') === 'dark' ? 'dark' : 'light';
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#12151D' : '#1E2330');
+  document.querySelectorAll('[data-theme-btn]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeBtn === t)));
+}
+const themeSwitch = () => `<div class="theme" role="group" aria-label="Theme">
+  <button type="button" data-theme-btn="light" aria-pressed="${theme() === 'light'}">${SUN}Light</button>
+  <button type="button" data-theme-btn="dark" aria-pressed="${theme() === 'dark'}">${MOON}Dark</button></div>`;
+applyTheme(theme());
 const KIND = { flight: 'Flight', train: 'Train', bus: 'Bus', taxi: 'Taxi / transfer', walk: 'Walk', place: 'Visit', food: 'Eat', hotel: 'Hotel', shop: 'Shop' };
 
 /* ---------- weather ---------- */
@@ -120,7 +132,7 @@ function viewHome() {
   return `
   <header class="hero">
     <div class="spread"><span class="small" style="color:#C9CDD8">Kyoto · Nara · Osaka</span><span class="pill red">${esc(countdownText())}</span></div>
-    <h1>${esc(T.title)}</h1>
+    <div class="spread"><h1>${esc(T.title)}</h1>${themeSwitch()}</div>
     <p class="sub">${fmtDate(T.start, { month: 'short', day: 'numeric' })} – ${fmtDate(T.end, { month: 'short', day: 'numeric', year: 'numeric' })} · ${DAYS.length} days · ${esc(T.travellers.join(' & '))}</p>
     <div class="wxgrid">${cities.map(([c, d]) => { const w = wxFor(d); return `<div class="wx"><span>${c}</span><b>${w.hi}° / ${w.lo}°</b><span>${esc(w.txt)}</span></div>`; }).join('')}</div>
     <p class="sub small">${anyLive ? 'Live forecast · Open-Meteo' : 'January averages — live forecast starts ~2 weeks before the trip'}</p>
@@ -427,6 +439,7 @@ function viewPack() {
     <h2 class="section-title">Emergency</h2>
     <div class="card"><table>${T.emergency.map(p => `<tr><td>${esc(p[0])}</td><td><a href="tel:${esc(p[1].replace(/[^+\d]/g, ''))}">${esc(p[1])}</a></td></tr>`).join('')}</table></div>
     <h2 class="section-title">Settings</h2>
+    <div class="card spread"><span><b>Theme</b><br><span class="small muted">Saved on this phone</span></span>${themeSwitch()}</div>
     <label class="card list" style="gap:6px"><b>Peso per yen</b><span class="small muted">Used for all ₱ estimates. Check today's rate before the trip.</span>
       <input class="search" id="rate" type="number" step="0.01" min="0.1" max="1" value="${rate()}" inputmode="decimal"></label>
     <p class="small muted">Checklists are saved on this phone only.</p>
@@ -457,6 +470,8 @@ function route() {
 }
 
 document.addEventListener('click', e => {
+  const tb = e.target.closest('[data-theme-btn]');
+  if (tb) { store.set('theme', tb.dataset.themeBtn); applyTheme(tb.dataset.themeBtn); return; }
   const c = e.target.closest('[data-city],[data-cui]'); if (!c) return;
   if (c.dataset.city) eatCity = c.dataset.city; else eatFilter = c.dataset.cui;
   route();

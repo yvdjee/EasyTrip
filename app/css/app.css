@@ -3,15 +3,11 @@
    PICTURE: place photos and the live timeline itself; the map.
    COLOUR and TYPE: washi #F6F3EE, ink #1E2330, vermilion #C8452B; Shippori Mincho titles, Inter body.
    LAYOUT: single column phone-first (max 720px), sticky bottom tabs, large hanging times. */
-:root{color-scheme:light dark;
-  --bg:light-dark(#F6F3EE,#12151D);--card:light-dark(#FFFFFF,#1B1F2A);--ink:light-dark(#1E2330,#ECE8E1);
-  --muted:light-dark(#5A6070,#A3A9B7);--line:light-dark(#E4DFD6,#2C3242);--navy:#1E2330;--navy2:#2B3142;
-  --red:light-dark(#C8452B,#E0664C);--redsoft:light-dark(#FBE7E1,#3A2220);--redink:light-dark(#7A2E1F,#F2B8A8);
-  --blue:light-dark(#2F4A7A,#9DB6E6);--bluesoft:light-dark(#E8EDF5,#202A3D);
-  --green:light-dark(#1F6B3A,#8FD3A6);--greensoft:light-dark(#E3F1E7,#1C3125);
-  --amber:light-dark(#8A5300,#F1C27A);--ambersoft:light-dark(#FFF2D9,#33280F);
+:root{color-scheme:light;
+  --bg:#F6F3EE;--card:#FFFFFF;--ink:#1E2330;--muted:#5A6070;--line:#E4DFD6;--red:#C8452B;--redsoft:#FBE7E1;--redink:#7A2E1F;--blue:#2F4A7A;--bluesoft:#E8EDF5;--green:#1F6B3A;--greensoft:#E3F1E7;--amber:#8A5300;--ambersoft:#FFF2D9;--navy:#1E2330;--navy2:#2B3142;
   --serif:'Shippori Mincho',Georgia,serif;--sans:Inter,system-ui,-apple-system,sans-serif}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#12151D;--card:#1B1F2A;--ink:#ECE8E1;--muted:#A3A9B7;--line:#2C3242;--red:#E0664C;--redsoft:#3A2220;--redink:#F2B8A8;--blue:#9DB6E6;--bluesoft:#202A3D;--green:#8FD3A6;--greensoft:#1C3125;--amber:#F1C27A;--ambersoft:#33280F}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:16px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -170,3 +166,17 @@ td:last-child{text-align:right;white-space:nowrap;font-weight:600}
 .rsum{margin:0;font-size:14px}
 .legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}
 .legend b{margin-right:4px}
+
+/* theme switch */
+.theme{display:inline-flex;background:var(--navy2);border-radius:999px;padding:3px;gap:2px}
+.theme button{min-height:34px;min-width:44px;padding:0 12px;border:0;border-radius:999px;background:none;color:#C9CDD8;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.theme button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2}
+.theme button[aria-pressed=true]{background:#F6F3EE;color:#1E2330}
+.card .theme{background:var(--bluesoft)}.card .theme button{color:var(--ink)}.card .theme button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
+:root[data-theme=dark] .rmap,:root[data-theme=dark] #map{background:#1B1F2A}
+:root[data-theme=dark] .leaflet-popup-content-wrapper,:root[data-theme=dark] .leaflet-popup-tip{background:#1B1F2A;color:#ECE8E1}
+:root[data-theme=dark] .leaflet-control-attribution{background:rgba(27,31,42,.8)!important;color:#A3A9B7}
+:root[data-theme=dark] .legend b{filter:brightness(1.9) saturate(.9)}
+:root[data-theme=dark] .train{background:#252C3E}
+:root[data-theme=dark] .tgrid div{background:#323A50}

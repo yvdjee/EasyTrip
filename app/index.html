@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1E2330">
+<script>
+  /* Apply the saved theme before first paint. Light is the default. */
+  (function () { var t = 'light'; try { if (localStorage.getItem('kt:theme') === '"dark"') t = 'dark'; } catch (e) {} document.documentElement.setAttribute('data-theme', t); })();
+</script>
 <meta name="description" content="Kyoto, Nara & Osaka · Jan 6–12, 2027 — day plans, trains, food, map.">
 <title>Our Kansai Trip</title>
 <link rel="manifest" href="manifest.webmanifest">
