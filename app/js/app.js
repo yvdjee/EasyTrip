@@ -149,6 +149,72 @@ function nextStop() {
   return s ? { d, s, i: d.stops.indexOf(s) } : null;
 }
 
+/* ---------- budget (computed from the itinerary; excludes airfare & hotels) ---------- */
+const B = T.budget || { pax: 2, meals: {}, dayMeals: {}, luggage: {}, bufferPct: 0, notIncluded: [] };
+const dayTransit = d => d.stops.reduce((a, s) => a + (s.tr?.fare || 0) + (s.cost || 0), 0);          // per person
+const dayFees = d => d.stops.reduce((a, s) => a + (s.f || 0), 0);                                      // per person
+const dayFood = (d, i) => (B.dayMeals[d.id] || ['breakfast', 'lunch', 'dinner', 'snacks']).reduce((a, m) => a + (B.meals[m]?.[i] || 0), 0);
+function budgetCalc() {
+  const P = B.pax || 2, tri = f => [0, 1, 2].map(f);
+  const transport = tri(() => DAYS.reduce((a, d) => a + dayTransit(d), 0) * P);
+  const fees = tri(() => DAYS.reduce((a, d) => a + dayFees(d), 0) * P);
+  const food = tri(i => DAYS.reduce((a, d) => a + dayFood(d, i), 0) * P);
+  const lugRows = (T.luggage || []).filter(L => !L.optional || lugState(L.id).steps.booked).map(L => {
+    const bags = lugState(L.id).bags || 2; return { L, bags, v: tri(i => (B.luggage[L.id]?.[i] || 0) * bags) }; });
+  const luggage = tri(i => lugRows.reduce((a, r) => a + r.v[i], 0));
+  const sub = tri(i => transport[i] + fees[i] + food[i] + luggage[i]);
+  const buffer = tri(i => Math.round(sub[i] * (B.bufferPct || 0) / 100 / 100) * 100);
+  const total = tri(i => sub[i] + buffer[i]);
+  const days = DAYS.map(d => { const t = dayTransit(d) * P, f = dayFees(d) * P, fo = dayFood(d, 1) * P; return { d, t, f, fo, sum: t + f + fo }; });
+  return { P, transport, fees, food, luggage, lugRows, buffer, total, days };
+}
+const round1k = n => Math.round(n / 1000) * 1000;
+
+function viewBudget() {
+  const b = budgetCalc();
+  const row = (n, v, note) => `<tr><td><b>${esc(n)}</b>${note ? `<br><span class="small muted">${esc(note)}</span>` : ''}</td>${v.map((x, i) => `<td class="amt${i === 1 ? ' mid' : ''}">${esc(yen(x))}</td>`).join('')}</tr>`;
+  return `
+  <div class="wrap list">
+    <a class="small" style="color:var(--blue);font-weight:600;text-decoration:none" href="#pack">← Buy & pack</a>
+    <h1 style="font-size:30px">Trip budget</h1>
+    <p class="muted" style="margin:0">${b.P} people · ${DAYS.length} days · excludes airfare and hotels</p>
+    <div class="budget-hero">
+      <span class="small">Likely total for ${b.P}</span>
+      <b>${esc(yen(round1k(b.total[1])))}</b>
+      <span>≈ ${esc(php(round1k(b.total[1])))}</span>
+      <span class="small">Range ${esc(yen(round1k(b.total[0])))} – ${esc(yen(round1k(b.total[2])))} · about ${esc(yen(round1k(b.total[1] / b.P)))} (${esc(php(round1k(b.total[1] / b.P)))}) per person</span>
+    </div>
+    <div class="card scroll"><table class="budget">
+      <thead><tr><th>For ${b.P} people</th><th class="amt">Low</th><th class="amt mid">Likely</th><th class="amt">High</th></tr></thead>
+      <tbody>
+        ${row('Trains, buses & taxis', b.transport, 'Every fare on the plan, incl. Haruka, Kintetsu Limited Express and Rapi:t')}
+        ${row('Tickets & entrance fees', b.fees, 'teamLab, temples, castle, Sky Building…')}
+        ${row('Food & drinks', b.food, 'Low: konbini & cheap eats · Likely: the places in this app · High: splurge dinners')}
+        ${b.lugRows.length ? row('Luggage delivery', b.luggage, b.lugRows.map(r => `${r.L.title} · ${r.bags} bag${r.bags > 1 ? 's' : ''}`).join(' + ')) : ''}
+        ${row(`Buffer (${B.bufferPct}%)`, b.buffer, 'Coin lockers, vending machines, the odd taxi')}
+      </tbody>
+      <tfoot><tr><td><b>Total</b></td>${b.total.map((x, i) => `<td class="amt${i === 1 ? ' mid' : ''}"><b>${esc(yen(x))}</b></td>`).join('')}</tr>
+      <tr><td class="muted">In pesos</td>${b.total.map((x, i) => `<td class="amt muted${i === 1 ? ' mid' : ''}">${esc(php(x))}</td>`).join('')}</tr></tfoot>
+    </table></div>
+    <h2 class="section-title">Day by day (likely)</h2>
+    <div class="card scroll"><table class="budget">
+      <thead><tr><th>Day</th><th class="amt">Transport</th><th class="amt">Tickets</th><th class="amt">Food</th><th class="amt">Total</th></tr></thead>
+      <tbody>${b.days.map(x => `<tr><td><a href="#${x.d.id}" style="font-weight:600;text-decoration:none;color:var(--blue)">${esc(x.d.tag)}</a><br><span class="small muted">${esc(fmtDate(x.d.date, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></td>
+        <td class="amt">${esc(yen(x.t))}</td><td class="amt">${esc(yen(x.f))}</td><td class="amt">${esc(yen(x.fo))}</td><td class="amt"><b>${esc(yen(x.sum))}</b></td></tr>`).join('')}</tbody>
+    </table></div>
+    <p class="small muted" style="margin:0">Luggage delivery and the buffer are in the trip total only.</p>
+    <h2 class="section-title">Not included</h2>
+    <ul class="lug-need">${B.notIncluded.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    <h2 class="section-title">Tips</h2>
+    <ul class="lug-need">
+      <li>Bring about ${esc(yen(round1k(b.total[1] * 0.4)))} in cash for the two of you. Many small shops, temples and food stalls are cash-only; trains and konbini take IC cards.</li>
+      <li>Top up each ICOCA/Suica with about ${esc(yen(Math.ceil(b.transport[1] / b.P / 1000) * 1000))} for all the train rides.</li>
+      <li>Prices are estimates from Nov 2026 listings. teamLab tickets change price by date.</li>
+    </ul>
+    <p class="small muted">Peso figures use your rate in Settings (${rate()} ₱ per ¥). Updates automatically when the plan or your luggage booking changes.</p>
+  </div>`;
+}
+
 function viewHome() {
   const cities = [['Kyoto', DAYS[1]], ['Nara', DAYS[3]], ['Osaka', DAYS[5]]];
   const anyLive = cities.some(([, d]) => wxFor(d).live);
@@ -170,6 +236,7 @@ function viewHome() {
         <div class="t"><b>${esc(d.title)}</b><span class="small muted">${esc(d.sum || d.stops.filter(s => s.k === 'place').slice(0, 4).map(s => s.n.split(' · ')[0]).join(' · ') || d.stops[0].n)}</span></div>
         <span class="city">${esc(d.city)}</span>
       </a>`).join('')}
+    ${(() => { const b = budgetCalc(); return `<a class="card spread" style="text-decoration:none" href="#budget"><span><b>Trip budget for ${b.P}</b><br><span class="small muted">Excl. airfare & hotels · range ${esc(yen(round1k(b.total[0])))}–${esc(yen(round1k(b.total[2])))}</span></span><span style="text-align:right"><b style="font-size:20px">${esc(yen(round1k(b.total[1])))}</b><br><span class="small muted">≈ ${esc(php(round1k(b.total[1])))}</span></span></a>`; })()}
     <h2 class="section-title">Hotels</h2>
     ${Object.values(T.hotels).map(h => `<div class="card list" style="gap:6px"><b>${esc(h.n)}</b>${h.jp ? `<span class="jp">${esc(h.jp)}</span>` : ''}<span class="small muted">${esc(h.addr)}</span><span class="small">${esc(h.note)}</span>
       <div class="actions"><a class="btn" href="${gmapsDir(h.q || llText(h.ll), 'transit')}" target="_blank" rel="noopener">${icon('pin')}Directions</a>${h.tel ? `<a class="btn" href="tel:${esc(h.tel.replace(/[^+\d]/g, ''))}">Call ${esc(h.tel)}</a>` : ''}</div></div>`).join('')}
@@ -281,7 +348,7 @@ function viewDay(id) {
     <div class="stats">
       <div class="stat"><small>Weather${w.live ? ' · live' : ' · avg'}</small><b>${w.hi}° / ${w.lo}°</b><span>${esc(w.txt)}${w.rain != null ? ` · ${w.rain}% rain` : ''}</span></div>
       <div class="stat"><small>Walking</small><b>${esc(d.walk.split(' · ')[0])}</b><span>${esc(d.walk.split(' · ')[1] || d.sun)}</span></div>
-      <div class="stat"><small>Transit</small><b>${esc(yen(d.cost))}</b><span>${esc(php(d.cost))} / person</span></div>
+      <div class="stat"><small>Transit</small><b>${esc(yen(dayTransit(d)))}</b><span>${esc(php(dayTransit(d)))} / person</span></div>
     </div>
     <div class="box blue"><b>Wear:</b> ${esc(d.wear)}<br><span class="muted small">${esc(d.sun)}</span></div>
     ${d.note ? `<div class="box amber">${esc(d.note)}</div>` : ''}
@@ -498,6 +565,7 @@ function viewPack() {
   <div class="wrap list">
     <h1 style="font-size:30px">Must-buy</h1>
     ${checklist('buy', T.mustBuy, b => `<b>${esc(b.n)}</b><br><span class="small muted">${esc(b.where)} · ${esc(range(b.c))} (${esc(rangePhp(b.c))})</span>${b.note ? `<br><span class="small" style="color:var(--redink)">${esc(b.note)}</span>` : ''}`)}
+    <a class="card spread" style="text-decoration:none" href="#budget"><span><b>Trip budget</b><br><span class="small muted">Transport, tickets, food & luggage for 2</span></span><span class="badge">${esc(yen(round1k(budgetCalc().total[1])))}</span></a>
     <h2 class="section-title">Luggage delivery</h2>
     ${(T.luggage || []).map(L => { const d = DAYS.find(x => x.id === L.day); const [lab, cls] = lugStatus(L.id); const st = lugState(L.id);
       return `<a class="card spread" style="text-decoration:none" href="#${L.day}"><span><b>${esc(L.title)}</b>${L.optional ? ' <span class="small muted">(optional)</span>' : ''}<br><span class="small muted">${esc(d ? d.tag + ' · ' + fmtDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' }) : '')}${st.ref ? ' · #' + esc(st.ref) : ''}${st.svc ? ' · ' + esc(st.svc) : ''}</span></span><span class="badge ${cls}">${esc(lab)}</span></a>`; }).join('')}
@@ -524,6 +592,7 @@ function route() {
   else if (h.startsWith('day-')) { html = viewDay(h); tab = 'day'; }
   else if (h === 'eat') { html = viewEat(); tab = 'eat'; }
   else if (h === 'pack') { html = viewPack(); tab = 'pack'; }
+  else if (h === 'budget') { html = viewBudget(); tab = 'pack'; }
   else { html = viewHome(); tab = 'home'; }
   if (tab !== 'map' && mapObj) { mapObj.remove(); mapObj = null; }
   if (routeMap) { routeMap.remove(); routeMap = null; }

@@ -198,3 +198,14 @@ td:last-child{text-align:right;white-space:nowrap;font-weight:600}
 .lug-more{display:flex;flex-direction:column;gap:8px}
 .lug-more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14px;color:var(--blue)}
 .lug-more .lug-opt{margin-top:8px}
+
+/* budget */
+.budget-hero{background:var(--navy);color:#F6F3EE;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:4px}
+.budget-hero b{font-size:clamp(30px,9vw,40px);line-height:1.1}
+.budget-hero .small{color:#C9CDD8}
+table.budget{min-width:340px}
+table.budget th{font-size:12px;text-align:left;color:var(--muted);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+table.budget td{text-align:left;font-weight:400}
+table.budget .amt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.budget .mid{background:var(--bluesoft)}
+table.budget tfoot td{border-bottom:0}

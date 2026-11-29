@@ -24,7 +24,7 @@ window.TRIP = {
   /* ───────────── DAY 0 ───────────── */
   { id: "day-0", date: "2027-01-06", tag: "Arrive", city: "Kyoto", title: "Fly in · KIX → Kyoto", sum: "Haruka to Kyoto · hotel check-in · late dinner",
     wx: { hi: 9, lo: 1, txt: "Cold, usually dry", lat: 35.01, lng: 135.77 },
-    sun: "Sunset 17:03", walk: "≈ 2 km", cost: 4600,
+    sun: "Sunset 17:03", walk: "≈ 2 km",
     wear: "Wear your warm layers on the plane — it's about 5°C when you land. Keep a jacket in your hand-carry.",
     stops: [
       { t: "12:30", noDir: true, k: "flight", n: "Manila (NAIA T3) → Kansai Airport", ll: [34.4347, 135.2440], w: ["Kansai_International_Airport"],
@@ -63,7 +63,7 @@ window.TRIP = {
   /* ───────────── DAY 1 ───────────── */
   { id: "day-1", date: "2027-01-07", tag: "Day 1", city: "Kyoto", title: "Fushimi Inari & Higashiyama",
     wx: { hi: 9, lo: 1, txt: "Clear, cold mornings", lat: 34.98, lng: 135.77 },
-    sun: "Sunrise 7:05 · sunset 17:04", walk: "≈ 12 km · 17k steps", cost: 1340,
+    sun: "Sunrise 7:05 · sunset 17:04", walk: "≈ 12 km · 17k steps",
     wear: "Thermal top + leggings, knit sweater, down jacket, scarf, gloves. Sneakers you can slip off at temples — the Inari hike is 1,000+ steps.",
     stops: [
       { t: "06:30", q: "Keihan Sanjo Station, Kyoto", mode: "walking", k: "walk", n: "Walk to Keihan Sanjo Station", ll: [35.0089, 135.7720],
@@ -128,7 +128,7 @@ window.TRIP = {
   /* ───────────── DAY 2 ───────────── */
   { id: "day-2", date: "2027-01-08", tag: "Day 2", city: "Kyoto", title: "Arashiyama at dawn",
     wx: { hi: 8, lo: 0, txt: "Coldest early — frost likely", lat: 35.01, lng: 135.67 },
-    sun: "Sunrise 7:05 · sunset 17:05", walk: "≈ 10 km · 14k steps", cost: 1980,
+    sun: "Sunrise 7:05 · sunset 17:05", walk: "≈ 10 km · 14k steps",
     wear: "Extra layer for the 6 AM start: thermal + fleece + down, gloves and a beanie. It's often 0°C in the bamboo.",
     stops: [
       { t: "06:00", k: "train", n: "Hankyu → Arashiyama", ll: [35.0036, 135.7690],
@@ -188,7 +188,7 @@ window.TRIP = {
   /* ───────────── DAY 3 ───────────── */
   { id: "day-3", date: "2027-01-09", tag: "Day 3", city: "Nara", title: "teamLab Kyoto · hands-free to Nara",
     wx: { hi: 9, lo: 0, txt: "Frosty morning, sunny", lat: 34.69, lng: 135.84 },
-    sun: "Sunset 17:10", walk: "≈ 11 km · 15k steps", cost: 2470,
+    sun: "Sunset 17:10", walk: "≈ 11 km · 15k steps",
     wear: "Same winter layers. Comfortable shoes for teamLab (you walk a lot, some floors are dark). Backpack-friendly clothes — deer will nibble paper bags and maps!",
     stops: [
       { t: "07:30", q: "Inoda Coffee Honten, Kyoto", mode: "walking", k: "food", n: "Early Kyoto breakfast", ll: [35.0080, 135.7620],
@@ -227,7 +227,7 @@ window.TRIP = {
                   "Limited Express: ≈ 35 min, ¥1,280 (¥760 fare + ¥520 reserved seat). Buy the seat ticket at the counter or machine.",
                   "Cheaper: Express, ≈ 45 min, ¥760, no seat ticket. Check it goes to Kintetsu-Nara — some need a change at Yamato-Saidaiji.",
                   "Kintetsu-Nara is the last stop."] } },
-      { t: "13:30", go: {"from": "Kintetsu-Nara Station", "to": "Kasuga Taisha", "mode": "transit"}, k: "bus", n: "Bus to Kasuga Taisha Honden", ll: [34.6836, 135.8290],
+      { t: "13:30", go: {"from": "Kintetsu-Nara Station", "to": "Kasuga Taisha", "mode": "transit"}, k: "bus", n: "Bus to Kasuga Taisha Honden", cost: 250, ll: [34.6836, 135.8290],
         d: "From the Kintetsu-Nara bus stops take the bus bound for Kasuga Taisha Honden (last stop) ≈ 10 min, ≈ ¥250, IC card OK.",
         tip: "Or walk 25 min through Nara Park — you'll meet deer all the way." },
       { t: "13:45", q: "Kasuga Taisha", mode: "walking", k: "place", n: "Kasuga Taisha", jp: "春日大社", w: ["Kasuga-taisha"], ll: [34.6814, 135.8484],
@@ -268,7 +268,7 @@ window.TRIP = {
   /* ───────────── DAY 4 ───────────── */
   { id: "day-4", date: "2027-01-10", tag: "Day 4", city: "Osaka", title: "Osaka eats & views (suggested)",
     wx: { hi: 10, lo: 3, txt: "Dry, can be windy", lat: 34.69, lng: 135.50 },
-    sun: "Sunset 17:11", walk: "≈ 8 km · 11k steps", cost: 3660,
+    sun: "Sunset 17:11", walk: "≈ 8 km · 11k steps",
     wear: "City layers. A windproof jacket helps up on the Sky Building.",
     note: "Your sheet had this day open — here's a suggestion. Swap for Universal Studios Japan if you'd rather (full day, book tickets ahead).",
     stops: [
@@ -311,7 +311,7 @@ window.TRIP = {
   /* ───────────── DAY 5 ───────────── */
   { id: "day-5", date: "2027-01-11", tag: "Day 5", city: "Osaka", title: "Osaka Castle & Shinsaibashi",
     wx: { hi: 10, lo: 3, txt: "Mostly dry", lat: 34.69, lng: 135.53 },
-    sun: "Sunset 17:12", walk: "≈ 9 km · 12k steps", cost: 1680,
+    sun: "Sunset 17:12", walk: "≈ 9 km · 12k steps",
     wear: "Comfortable shoes — the castle grounds are big. Bring the passport for tax-free shopping.",
     note: "Jan 11, 2027 is Coming of Age Day, a national holiday: expect crowds, and you may see people in furisode kimono.",
     stops: [
@@ -360,7 +360,7 @@ window.TRIP = {
   /* ───────────── DAY 6 ───────────── */
   { id: "day-6", date: "2027-01-12", tag: "Fly home", city: "Osaka", title: "Namba Yasaka · fly home 19:00",
     wx: { hi: 10, lo: 3, txt: "Mostly dry", lat: 34.66, lng: 135.50 },
-    sun: "Sunset 17:13", walk: "≈ 5 km", cost: 1490,
+    sun: "Sunset 17:13", walk: "≈ 5 km",
     wear: "Travel outfit with a warm layer — the plane is cold. Pack souvenirs in the checked bag.",
     stops: [
       { t: "08:30", at: "Namba Station, Osaka", k: "food", n: "Breakfast", ll: [34.6659, 135.5006],
@@ -395,6 +395,17 @@ window.TRIP = {
       { t: "19:00", noDir: true, k: "flight", n: "Fly home · KIX → Manila", ll: [34.4347, 135.2440] }
     ] }
   ],
+
+  /* Budget estimate (excludes airfare and hotels). Food is per person: [low, likely, high] yen.
+     Low = konbini breakfasts & cheap eats; likely = a mix of the places in this app; high = splurge dinners. */
+  budget: {
+    pax: 2,
+    meals: { breakfast: [600, 1500, 2500], lunch: [1000, 2000, 3500], dinner: [1500, 3500, 7000], snacks: [500, 1200, 2000] },
+    dayMeals: { "day-0": ["dinner", "snacks"], "day-6": ["breakfast", "lunch", "snacks"] },
+    luggage: { "kyoto-osaka": [1700, 1900, 2500], "osaka-kix": [2000, 2200, 2500] },
+    bufferPct: 10,
+    notIncluded: ["Airfare and hotels", "Shopping and souvenirs", "eSIM / pocket Wi-Fi", "Optional extras: Universal Studios, Tsutenkaku observation deck, the optional Osaka → KIX luggage delivery"]
+  },
 
   /* Luggage delivery between hotels. Prices and cut-offs from the providers' listings (checked Nov 2026). */
   luggage: [
