@@ -26,8 +26,15 @@ services:
     network_mode: service:tailscale        # app is only reachable through the tailnet
     depends_on:
       - tailscale
+    environment:                           # AI keys: set in Portainer > Stack > Environment variables (any or all)
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - CLAUDE_MODEL=${CLAUDE_MODEL:-claude-sonnet-5-5}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}
+      - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-v4-flash}
     volumes:
-      - trip-data:/data                    # shared checklists & luggage tracker
+      - trip-data:/data                    # trips database + shared checklists
     restart: unless-stopped
 
 volumes:
