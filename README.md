@@ -7,22 +7,29 @@ must-buy checklist and a map. Static files served by nginx — no database.
 ## Run locally
 ```bash
 docker compose up -d --build
-# open http://localhost:8085
+# open http://localhost:8085  (shared data is kept in the trip-data volume)
 ```
 
 ## Deploy with Dokploy
 1. Push this folder to a Git repo (GitHub/Gitea).
 2. Dokploy → Create Application → source = the repo, Build Type = **Dockerfile**.
-3. Container port **80**. Add a domain (e.g. `trip.yourdomain.com`) — HTTPS is needed
+3. Container port **8080**. Add a volume at `/data` (shared checklists). Add a domain (e.g. `trip.yourdomain.com`) — HTTPS is needed
    for "Where am I" (GPS) and offline mode on iPhone.
 4. Deploy. On each phone open the URL → Share → **Add to Home Screen**.
 
 Behind Nginx Proxy Manager instead: run `docker compose up -d` and point a proxy host at `http://<vm-ip>:8085`
 with SSL (Let's Encrypt) on.
 
+## Sharing between both phones
+The must-buy and packing checklists, the luggage tracker and the peso rate sync between phones through the
+small Node server (`server.js`, no dependencies). Each phone picks who it belongs to under **Buy & pack → Settings**;
+changes show as "Updated by …" on the other phone. Changes made offline wait on the phone and sync later.
+Data is stored in `/data/state.json` inside the `trip-data` volume. Back it up with:
+`docker cp kansai-trip:/data/state.json ./state-backup.json`
+
 ## Private deploy on a NAS with Tailscale (recommended)
 Offline mode, "Where am I" (GPS) and Add-to-Home-Screen need **HTTPS**. A plain
-`http://100.x.x.x:8085` tailnet address will load the app, but those features stay off.
+`http://100.x.x.x` tailnet address will load the app, but those features stay off.
 This setup gives you `https://kansai-trip.<your-tailnet>.ts.net` with a real certificate,
 reachable only by devices signed in to your tailnet.
 

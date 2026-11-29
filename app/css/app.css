@@ -225,3 +225,9 @@ table.budget tfoot td{border-bottom:0}
 .pass-rows div{background:var(--tr-cell);border-radius:10px;padding:8px}
 .pass-rows small{display:block;font-size:11px;color:var(--tr-muted)}
 .pass-rows b{font-size:13px}
+
+/* sync */
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:2000;
+  background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;transition:opacity .25s,transform .25s;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.who{background:var(--bluesoft);align-self:flex-start}.who button{color:var(--ink)}.who button[aria-pressed=true]{background:var(--ink);color:var(--bg)}

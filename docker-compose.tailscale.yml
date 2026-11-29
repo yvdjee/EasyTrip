@@ -26,7 +26,10 @@ services:
     network_mode: service:tailscale        # app is only reachable through the tailnet
     depends_on:
       - tailscale
+    volumes:
+      - trip-data:/data                    # shared checklists & luggage tracker
     restart: unless-stopped
 
 volumes:
   ts-state:
+  trip-data:

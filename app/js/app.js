@@ -7,9 +7,14 @@ const MS_DAY = 864e5;
 
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SHARED_RE = /^(buy|pack|rate|lug:[A-Za-z0-9_-]{1,40})$/;   // synced between phones
 const store = {
   get(k, d) { try { const v = localStorage.getItem('kt:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('kt:' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } }
+  set(k, v) {
+    const prev = SHARED_RE.test(k) ? store.get(k, null) : undefined;
+    try { localStorage.setItem('kt:' + k, JSON.stringify(v)); } catch { /* storage unavailable */ }
+    if (prev !== undefined) syncQueue(k, prev, v);
+  }
 };
 const rate = () => Number(store.get('rate', T.phpPerYen)) || T.phpPerYen;
 const yen = n => '¥' + Math.round(n).toLocaleString('en-US');
@@ -228,6 +233,7 @@ function viewHome() {
     <p class="sub small">${anyLive ? 'Live forecast · Open-Meteo' : 'January averages — live forecast starts ~2 weeks before the trip'}</p>
   </header>
   <div class="wrap list">
+    ${!me() ? `<div class="card list" style="gap:8px"><b>Who's using this phone?</b><span class="small muted">So the other phone can see who ticked what.</span>${whoPicker()}</div>` : ''}
     ${nx ? `<a class="next" href="#${nx.d.id}"><span class="lbl">Up next · ${esc(nx.s.t)}</span><b>${esc(nx.s.n)}</b>${nx.s.tr ? `<span class="small">Platform ${esc(nx.s.tr.plat)} · ${esc(nx.s.tr.exit)}</span>` : ''}</a>` : ''}
     <h2 class="section-title">Day by day</h2>
     ${DAYS.map((d, i) => `
@@ -281,7 +287,7 @@ function luggageBlock(L) {
       <label>Bags<input data-lug="${esc(L.id)}" data-f="bags" type="number" min="1" max="9" inputmode="numeric" value="${esc(st.bags)}"></label>
     </div>
     ${LUG_STEPS.map(([k, t]) => `<label class="check${st.steps[k] ? ' done' : ''}"><input type="checkbox" data-lug="${esc(L.id)}" data-step="${k}"${st.steps[k] ? ' checked' : ''}><span class="t"><b>${esc(t)}</b></span></label>`).join('')}
-    <p class="small muted" style="margin:0">Saved on this phone. Show the booking no. and hotel name to the front desk.</p>
+    <p class="small muted" style="margin:0">Shared with both phones${lastUpdate('lug:' + L.id) ? ' · ' + esc(lastUpdate('lug:' + L.id)) : ''}. Show the booking no. and hotel name to the front desk.</p>
   </div>`;
 }
 
@@ -601,15 +607,106 @@ function viewPack() {
     <h2 class="section-title">Emergency</h2>
     <div class="card"><table>${T.emergency.map(p => `<tr><td>${esc(p[0])}</td><td><a href="tel:${esc(p[1].replace(/[^+\d]/g, ''))}">${esc(p[1])}</a></td></tr>`).join('')}</table></div>
     <h2 class="section-title">Settings</h2>
+    <div class="card list" style="gap:8px"><b>Who's using this phone?</b><span class="small muted">Shown as "Updated by …" on the other phone.</span>${whoPicker()}</div>
+    <div class="card list" style="gap:6px"><b>Sync</b><span class="badge" data-sync-status style="align-self:flex-start;white-space:normal"></span><span class="small muted">Must-buy, packing, luggage tracker and peso rate are shared between both phones. Theme stays per phone.</span><button class="btn" type="button" data-sync-now style="align-self:flex-start">Sync now</button></div>
     <div class="card spread"><span><b>Theme</b><br><span class="small muted">Saved on this phone</span></span>${themeSwitch()}</div>
     <label class="card list" style="gap:6px"><b>Peso per yen</b><span class="small muted">Used for all ₱ estimates. Check today's rate before the trip.</span>
       <input class="search" id="rate" type="number" step="0.01" min="0.1" max="1" value="${rate()}" inputmode="decimal"></label>
-    <p class="small muted">Checklists are saved on this phone only.</p>
+
   </div>`;
 }
 
+/* ---------- sync between phones (server.js /api/state) ----------
+   Shared values are flattened to fields; each field carries its own timestamp so two phones can tick
+   different items at once. Works offline: changes queue on the phone and go up when back online. */
+const flat = v => { if (v === null || typeof v !== 'object') return { _: v }; const o = {};
+  for (const [a, b] of Object.entries(v)) { if (b && typeof b === 'object') for (const [c, d] of Object.entries(b)) o[a + '__' + c] = d; else o[a] = b; } return o; };
+const unflat = o => { const ks = Object.keys(o); if (ks.length === 1 && ks[0] === '_') return o._; const r = {};
+  for (const [a, b] of Object.entries(o)) { const i = a.indexOf('__'); if (i > 0) (r[a.slice(0, i)] ||= {})[a.slice(i + 2)] = b; else r[a] = b; } return r; };
+const rawGet = k => { try { const v = localStorage.getItem('kt:' + k); return v == null ? null : JSON.parse(v); } catch { return null; } };
+const rawSet = (k, v) => { try { localStorage.setItem('kt:' + k, JSON.stringify(v)); } catch { /* full */ } };
+const sync = { status: 'starting', last: 0, meta: rawGet('sync-meta') || {}, queue: rawGet('sync-queue') || [], timer: null, pending: false };
+const me = () => rawGet('me') || '';
+function syncQueue(k, prev, next) {
+  const a = flat(prev ?? {}), b = flat(next ?? {}), now = Date.now();
+  for (const f of Object.keys(b)) {
+    if (a[f] === b[f]) continue;
+    const v = b[f]; if (!(v === null || ['string', 'number', 'boolean'].includes(typeof v))) continue;
+    sync.queue = sync.queue.filter(c => !(c.k === k && c.f === f));
+    sync.queue.push({ k, f, v, ts: now, by: me() });
+    (sync.meta[k] ||= {})[f] = { ts: now, by: me() };
+  }
+  rawSet('sync-queue', sync.queue); rawSet('sync-meta', sync.meta);
+  clearTimeout(sync.timer); sync.timer = setTimeout(syncNow, 400);
+  renderSyncStatus();
+}
+function applyRemote(state) {
+  let changed = false, who = '';
+  for (const [k, fields] of Object.entries(state || {})) {
+    if (!SHARED_RE.test(k) || !fields || typeof fields !== 'object') continue;
+    const local = flat(rawGet(k) ?? {}); let touched = false;
+    for (const [f, rec] of Object.entries(fields)) {
+      const mine = sync.meta[k]?.[f]?.ts || 0;
+      if (!rec || !(rec.ts > mine)) continue;
+      local[f] = rec.v; (sync.meta[k] ||= {})[f] = { ts: rec.ts, by: rec.by || '' }; touched = true;
+      if (rec.by && rec.by !== me()) who = rec.by;
+    }
+    if (touched) { rawSet(k, unflat(local)); changed = true; }
+  }
+  if (changed) { rawSet('sync-meta', sync.meta); refreshAfterSync(who); }
+}
+async function syncNow() {
+  if (sync.busy) { sync.pending = true; return; }
+  sync.busy = true;
+  try {
+    const sending = sync.queue.slice();
+    const r = sending.length
+      ? await fetch('api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes: sending }), cache: 'no-store' })
+      : await fetch('api/state', { cache: 'no-store' });
+    if (!r.ok) throw new Error('http ' + r.status);
+    const j = await r.json(); if (!j || !j.ok) throw new Error('bad reply');
+    if (sending.length) { sync.queue = sync.queue.filter(c => !sending.includes(c)); rawSet('sync-queue', sync.queue); }
+    applyRemote(j.state); sync.status = 'ok'; sync.last = Date.now();
+  } catch {
+    sync.status = (sync.status === 'starting' || sync.status === 'local') && !sync.last ? 'local' : 'offline';
+  } finally {
+    sync.busy = false; renderSyncStatus();
+    if (sync.pending) { sync.pending = false; syncNow(); }
+  }
+}
+let deferredRefresh = false;
+const isTyping = () => { const el = document.activeElement; return !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(el.type))); };
+function refreshAfterSync(who) {
+  if (who) toast(`Updated by ${who}`);
+  if (isTyping()) { deferredRefresh = true; return; }   // don't yank a field mid-typing (checkboxes are fine)
+  const y = window.scrollY; route(true); window.scrollTo(0, y);
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (deferredRefresh && !isTyping()) { deferredRefresh = false; const y = window.scrollY; route(true); window.scrollTo(0, y); }
+}, 300));
+function syncLabel() {
+  const n = sync.queue.length;
+  if (sync.status === 'local') return ['Not connected to the trip server — changes stay on this phone', 'r'];
+  if (sync.status === 'offline') return [`Offline${n ? ` — ${n} change${n > 1 ? 's' : ''} waiting` : ''}; will sync when back online`, 'r'];
+  if (sync.status === 'starting') return ['Connecting…', ''];
+  if (n) return [`Syncing ${n} change${n > 1 ? 's' : ''}…`, ''];
+  return [`Synced with ${T.travellers.filter(t => t !== me()).join(' & ') || 'the other phone'} · ${new Date(sync.last).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, 'g'];
+}
+function renderSyncStatus() { const [t, c] = syncLabel(); document.querySelectorAll('[data-sync-status]').forEach(e => { e.textContent = t; e.className = 'badge ' + c; }); }
+function lastUpdate(k) {
+  let best = null; for (const rec of Object.values(sync.meta[k] || {})) if (rec?.ts && (!best || rec.ts > best.ts)) best = rec;
+  return best && best.by ? `Last change by ${best.by} · ${new Date(best.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
+}
+let toastTimer;
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+const whoPicker = () => `<div class="theme who" role="group" aria-label="Who is using this phone">${T.travellers.map(n => `<button type="button" data-me="${esc(n)}" aria-pressed="${me() === n}">${esc(n)}</button>`).join('')}</div>`;
+
 /* ---------- router ---------- */
-function route() {
+function route(keepScroll) {
   let h = (location.hash || '#home').slice(1);
   if (h === 'today') { const i = todayIndex(); h = DAYS[i >= 0 ? i : (dayDiff(jstNow().date, T.end) > 0 ? DAYS.length - 1 : 0)].id; }
   let html, tab;
@@ -626,13 +723,18 @@ function route() {
   document.querySelector('.chips [aria-current=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   wirePhotos();
   if (tab === 'day') { const dd = DAYS.find(x => x.id === h); if (dd) initRouteCard(dd); }
+  if (keepScroll) { renderSyncStatus(); return; }
   if (tab === 'day') {
     const now = document.querySelector('.stop.now');
     if (now) setTimeout(() => now.scrollIntoView({ block: 'start' }), 50); else window.scrollTo(0, 0);
   } else window.scrollTo(0, 0);
+  renderSyncStatus();
 }
 
 document.addEventListener('click', e => {
+  const mb = e.target.closest('[data-me]');
+  if (mb) { rawSet('me', mb.dataset.me); route(true); toast(`This phone: ${mb.dataset.me}`); return; }
+  if (e.target.closest('[data-sync-now]')) { syncNow(); return; }
   const tb = e.target.closest('[data-theme-btn]');
   if (tb) { store.set('theme', tb.dataset.themeBtn); applyTheme(tb.dataset.themeBtn); return; }
   const c = e.target.closest('[data-city],[data-cui]'); if (!c) return;
@@ -660,6 +762,14 @@ document.addEventListener('input', e => {
 window.addEventListener('hashchange', route);
 route();
 loadWeather();
+if (!rawGet('sync-init')) {   // first run with sync: share what this phone already has
+  for (let i = 0; i < localStorage.length; i++) { const full = localStorage.key(i); if (!full?.startsWith('kt:')) continue; const k = full.slice(3); if (SHARED_RE.test(k)) syncQueue(k, null, rawGet(k)); }
+  rawSet('sync-init', true);
+}
+syncNow();
+setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+window.addEventListener('online', syncNow);
 setInterval(() => { if (/^#(home|today|day-)/.test(location.hash || '#home')) route(); }, 5 * 60e3);
 
 /* offline support when deployed */
