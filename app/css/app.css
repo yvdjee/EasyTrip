@@ -266,3 +266,4 @@ body.noscroll{overflow:hidden}
 .nb-next .small{color:#FBE7E1}
 .nb-next .nb-exit{color:#fff;font-weight:600}
 :root[data-theme=dark] .nb-next{background:#A93A24}
+.badges .badge{white-space:normal}
