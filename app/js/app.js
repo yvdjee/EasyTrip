@@ -16,7 +16,22 @@ const yen = n => '¥' + Math.round(n).toLocaleString('en-US');
 const php = n => '₱' + Math.round(n * rate()).toLocaleString('en-US');
 const range = c => c[0] === c[1] ? yen(c[0]) : `${yen(c[0])}–${Math.round(c[1]).toLocaleString('en-US')}`;
 const rangePhp = c => c[0] === c[1] ? php(c[0]) : `${php(c[0])}–${Math.round(c[1] * rate()).toLocaleString('en-US')}`;
-const gmapsDir = ll => `https://www.google.com/maps/dir/?api=1&destination=${ll[0]},${ll[1]}&travelmode=transit`;
+/* Google Maps directions use place names, not coordinates: coordinates get reverse-geocoded to a postal
+   address, and transit routing needs real stations. Origin left out = "your current location". */
+const gmapsDir = (dest, mode = 'transit', origin) => 'https://www.google.com/maps/dir/?api=1'
+  + (origin ? '&origin=' + encodeURIComponent(origin) : '') + '&destination=' + encodeURIComponent(dest) + '&travelmode=' + mode;
+const llText = ll => `${ll[0]},${ll[1]}`;
+/* Where Google should send you for a stop; null = no single destination (e.g. "dinner nearby"). */
+function stopDirections(s) {
+  if (s.noDir) return null;
+  if (s.tr?.fromQ && s.tr?.toQ) return { url: gmapsDir(s.tr.toQ, 'transit', s.tr.fromQ), label: 'Train route' };
+  if (s.go) return { url: gmapsDir(s.go.to, s.go.mode || 'transit', s.go.from), label: s.go.mode === 'driving' ? 'Taxi route' : 'Bus route' };
+  const h = s.hotel ? T.hotels[s.hotel] : null;
+  const q = s.q || h?.q; if (!q) return null;
+  return { url: gmapsDir(q, s.mode || 'transit'), label: (s.mode || 'transit') === 'walking' ? 'Walk there' : 'Directions' };
+}
+/* The name Google should show for a stop on a multi-stop route. */
+const stopPlace = s => s.at || s.tr?.fromQ || s.go?.from || s.q || (s.hotel && T.hotels[s.hotel]?.q) || null;
 const gmapsSearch = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
 /* Japan time "now" */
@@ -148,7 +163,7 @@ function viewHome() {
       </a>`).join('')}
     <h2 class="section-title">Hotels</h2>
     ${Object.values(T.hotels).map(h => `<div class="card list" style="gap:6px"><b>${esc(h.n)}</b>${h.jp ? `<span class="jp">${esc(h.jp)}</span>` : ''}<span class="small muted">${esc(h.addr)}</span><span class="small">${esc(h.note)}</span>
-      <div class="actions"><a class="btn" href="${gmapsDir(h.ll)}" target="_blank" rel="noopener">${icon('pin')}Directions</a>${h.tel ? `<a class="btn" href="tel:${esc(h.tel.replace(/[^+\d]/g, ''))}">Call ${esc(h.tel)}</a>` : ''}</div></div>`).join('')}
+      <div class="actions"><a class="btn" href="${gmapsDir(h.q || llText(h.ll), 'transit')}" target="_blank" rel="noopener">${icon('pin')}Directions</a>${h.tel ? `<a class="btn" href="tel:${esc(h.tel.replace(/[^+\d]/g, ''))}">Call ${esc(h.tel)}</a>` : ''}</div></div>`).join('')}
   </div>
   <p class="foot">${esc(T.checked)}</p>`;
 }
@@ -157,6 +172,7 @@ function stopCard(s, d, i, state) {
   const h = s.hotel ? T.hotels[s.hotel] : null;
   const ll = s.ll || h?.ll;
   const tr = s.tr;
+  const dir = stopDirections(s);
   const badges = [
     s.h ? `<span class="badge g">${esc(s.h)}</span>` : '',
     s.f != null ? `<span class="badge">${s.f ? esc(yen(s.f)) + ' · ' + esc(php(s.f)) : 'Free'}</span>` : '',
@@ -194,7 +210,7 @@ function stopCard(s, d, i, state) {
           <span class="cost">${esc(range(e.c))}<small>${esc(rangePhp(e.c))}</small></span>
           ${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}
         </a>`).join('')}<span class="small muted">Per person, approx. Tap a place for photos, reviews & hours on Google Maps.</span></div>` : ''}
-      ${ll ? `<div class="actions"><a class="btn dark" href="${gmapsDir(ll)}" target="_blank" rel="noopener">${icon('pin')}Directions</a><a class="btn" href="#map-${d.id}">${icon('loc')}On map</a></div>` : ''}
+      ${ll ? `<div class="actions">${dir ? `<a class="btn dark" href="${dir.url}" target="_blank" rel="noopener">${icon(s.tr ? 'train' : 'pin')}${dir.label}</a>` : ''}<a class="btn" href="#map-${d.id}">${icon('loc')}On map</a></div>` : ''}
     </div></div>
   </div>
   ${s.leg && i < d.stops.length - 1 ? `<div class="leg">${icon('walk')}${esc(s.leg)}</div>` : ''}`;
@@ -240,8 +256,8 @@ function dayPoints(d) {
     const ll = s.ll || T.hotels[s.hotel]?.ll; if (!ll) return;
     const last = pts[pts.length - 1];
     const rideType = s.ride || (RIDE.has(s.k) ? s.k : null);
-    if (last && hav(last.ll, ll) < 60) { last.names.push(s.n); last.ride = !!rideType; last.rideType = rideType; return; }
-    pts.push({ ll, names: [s.n], i, ride: !!rideType, rideType, t: s.t });
+    if (last && hav(last.ll, ll) < 60) { last.names.push(s.n); last.place = last.place || stopPlace(s); last.ride = !!rideType; last.rideType = rideType; return; }
+    pts.push({ ll, names: [s.n], i, ride: !!rideType, rideType, t: s.t, place: stopPlace(s) });
   });
   return pts;
 }
@@ -258,9 +274,9 @@ function gmapsRoute(pts, mode) {
   const parts = [];
   for (let s = 0; s < pts.length - 1; s += 9) parts.push(pts.slice(s, Math.min(s + 10, pts.length)));
   return parts.map(p => {
-    const c = x => `${x.ll[0]},${x.ll[1]}`;
+    const c = x => x.place || llText(x.ll);
     const wp = p.slice(1, -1).map(c).join('|');
-    return `https://www.google.com/maps/dir/?api=1&origin=${c(p[0])}&destination=${c(p[p.length - 1])}${wp ? '&waypoints=' + encodeURIComponent(wp) : ''}&travelmode=${mode}`;
+    return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(c(p[0]))}&destination=${encodeURIComponent(c(p[p.length - 1]))}${wp ? '&waypoints=' + encodeURIComponent(wp) : ''}&travelmode=${mode}`;
   });
 }
 
@@ -381,7 +397,7 @@ function drawMap(pts, numbered) {
   pts.forEach((p, k) => {
     const label = numbered ? String(k + 1) : p.d.tag.replace('Day ', '').slice(0, 2);
     const m = L.marker(p.ll, { icon: L.divIcon({ className: '', html: `<div class="pin${p.s.k === 'hotel' ? ' h' : ''}">${esc(label)}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(mapObj);
-    m.bindPopup(`<b>${esc(p.s.t)} · ${esc(p.s.n)}</b><br><a href="${gmapsDir(p.ll)}" target="_blank" rel="noopener">Directions in Google Maps</a>`);
+    const dd = stopDirections(p.s); m.bindPopup(`<b>${esc(p.s.t)} · ${esc(p.s.n)}</b>${dd ? `<br><a href="${dd.url}" target="_blank" rel="noopener">${esc(dd.label)} in Google Maps</a>` : ''}`);
   });
   if (numbered && ll.length > 1) L.polyline(ll, { color: '#C8452B', weight: 4, dashArray: '8 6' }).addTo(mapObj);
   if (ll.length) mapObj.fitBounds(L.latLngBounds(ll).pad(0.15)); else mapObj.setView([34.85, 135.6], 9);
