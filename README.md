@@ -58,6 +58,15 @@ Change it, redeploy, and both phones pick it up on next open.
 - Osaka hotel: update `hotels.osaka` (name, address, `ll` coordinates, phone).
 - Peso rate: editable in the app under **Buy & pack → Settings**.
 
+## On the trip
+- **Now bar** (home + today's page): what's next, a live countdown, and "Leave by …" with platform and exit
+  for trains, buses and taxis. Updates every 30 s.
+- **Leave-by reminders** (Buy & pack → Settings): heads-up ~5 min before you need to leave. Works while the
+  app is open or recently used; on iPhone the app must be on the Home Screen.
+- **Preview trip time** (Settings, or `?now=2027-01-07T10:30` in the URL; `?now=off` to reset) to try it early.
+- **Show-to-staff cards** (Buy & pack, or the button on each stop): big Japanese text for taxis, the hotel
+  desk (incl. the luggage-courier note) and station staff. The screen stays awake while a card is open.
+
 ## Before you fly: Download for offline
 Buy & pack → **Offline** → *Download for offline* saves every place photo, all walking routes and elevation,
 and the latest forecast (about 5–10 MB), and asks the phone to keep them. Street-map tiles are not
