@@ -169,6 +169,7 @@ window.TRIP = {
         d: "\"Kyoto's kitchen\" — 400 m covered market of food stalls.",
         tip: "Eating while walking is discouraged — eat at the stall.",
         eat: [
+          { n: "Menya Inoichi Hanare", what: "Tsukemen — dashi-forward dipping noodles from the famous Inoichi team", c: [1100, 1700], note: "Tsukemen specialist, 6 min walk from Shijo Station." },
           { n: "Miki Keiran", what: "Dashi-maki tamagoyaki (rolled omelette)", c: [300, 700] },
           { n: "Tako tamago stalls", what: "Candied baby octopus with a quail egg inside", c: [400, 500] },
           { n: "Konnamonja", what: "Soy-milk mini donuts", c: [300, 500] }
@@ -177,6 +178,7 @@ window.TRIP = {
         dur: "evening", leg: "Walk 5 min",
         d: "Narrow lantern-lit alley of restaurants beside the river.",
         eat: [
+          { n: "Menshō Takamatsu (Shijo main shop)", what: "Tsukemen — extra-thick whole-grain noodles, rich dipping soup", c: [1000, 1600], note: "Open 11:00–23:00, 10 min walk from Pontocho." },
           { n: "Katsukura Sanjo", what: "Tonkatsu set with unlimited cabbage & rice", c: [1800, 2600] },
           { n: "Kyoto Gogyo", what: "Burnt-miso ramen", c: [1200, 1700] },
           { n: "Pontocho yakitori / kushiage spots", what: "Skewers & highballs", c: [3000, 6000], note: "Many have cover charges — check the menu outside." }
@@ -212,6 +214,8 @@ window.TRIP = {
       { t: "12:15", q: "Kyoto Station", mode: "walking", k: "food", n: "Lunch at Kyoto Station", ll: [34.9858, 135.7588], w: ["Kyoto_Station"], leg: "Walk 10 min back to the station",
         d: "Eat in the station, or grab a bento and eat on the Kintetsu Limited Express.",
         eat: [
+          { n: "Menshō Takamatsu (Ramen Koji, Kyoto Station 10F)", what: "Tsukemen — Kyoto-style thick dipping noodles", c: [1000, 1500], note: "Right in the station before the Kintetsu train." },
+          { n: "Ginjo Ramen Kubota", what: "Tsukemen — rich miso dipping noodles", c: [900, 1400], note: "Gojo, near Kyoto Station; expect a queue." },
           { n: "Kyoto Ramen Koji (Kyoto Station 10F)", what: "Ramen alley — several famous shops in one place", c: [1000, 1600] },
           { n: "Ekiben (station bento) shops", what: "Kyoto-style bento to eat on the train", c: [1200, 2200], note: "Fastest option — buy before the Kintetsu gates." },
           { n: "Katsukura (Kyoto Station)", what: "Tonkatsu set", c: [1800, 2600] }
@@ -296,6 +300,7 @@ window.TRIP = {
         h: "9:30–22:30", f: 2000, dur: "1 h",
         d: "Open-air rooftop ring 173 m up. Time it for sunset (≈ 17:10).",
         eat: [
+          { n: "Tsukemen Dokoro Tsuboya (Umeda)", what: "Tsukemen — classic, red chili, or black miso (Umeda only)", c: [900, 1400], note: "They add soup to your leftover dip at the end." },
           { n: "Kiji (Takimi Koji, B1)", what: "Okonomiyaki & modan-yaki", c: [1200, 1800], note: "Tiny, much-loved — queue early." },
           { n: "Takimi Koji retro alley", what: "Showa-era food street, many choices", c: [1000, 3000] }
         ] },
@@ -344,6 +349,8 @@ window.TRIP = {
         ] },
       { t: "18:30", at: "Dotonbori, Osaka", k: "food", n: "Dinner in Namba", ll: [34.6680, 135.5010],
         eat: [
+          { n: "Naniwa Menjiro (Namba)", what: "Ramen & tsukemen", c: [900, 1400] },
+          { n: "Menya Takei at Namba Ramen Ichiza (Edion 9F)", what: "Tsukemen — thick chicken & pork dipping soup, Kyoto style", c: [1000, 1500] },
           { n: "Ichiran Dotonbori", what: "Tonkotsu ramen", c: [1200, 1600] },
           { n: "Matsuzakagyu Yakiniku M", what: "Matsusaka-beef yakiniku", c: [6000, 12000], note: "Last-night splurge option; reserve." },
           { n: "Daruma (Dotonbori)", what: "Kushikatsu", c: [2000, 3000] }
@@ -370,6 +377,7 @@ window.TRIP = {
       { t: "11:00", q: "Namba Parks, Osaka", mode: "walking", k: "shop", n: "Last shopping & lunch in Namba", ll: [34.6627, 135.5013], w: ["Namba_Parks"],
         d: "Namba Parks, Takashimaya, Don Quijote for snacks and KitKats.",
         eat: [
+          { n: "Namba Ramen Ichiza (Edion Namba 9F)", what: "Tsukemen & ramen from shops all over Japan (incl. Menya Takei)", c: [1000, 1500], note: "Good last-lunch stop near Nankai Namba." },
           { n: "551 Hōrai (Namba main shop)", what: "Butaman — steamed pork buns", c: [500, 1000], note: "Eat them here — don't pack them (see must-buy note)." },
           { n: "Wanaka Sennichimae", what: "Takoyaki", c: [600, 900] },
           { n: "Mizuno / Kiji", what: "One more okonomiyaki", c: [1500, 2500] }

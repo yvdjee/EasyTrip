@@ -461,7 +461,7 @@ function drawMap(pts, numbered) {
   });
 }
 
-const CUISINE = [['Ramen', /ramen/i], ['Sushi', /sushi|zushi/i], ['Okonomiyaki & takoyaki', /okonomi|takoyaki|modan/i], ['Grill & meat', /yakiniku|wagyu|katsu|beef|eel|unagi/i],
+const CUISINE = [['Tsukemen', /tsukemen|dipping noodle/i], ['Ramen', /ramen/i], ['Sushi', /sushi|zushi/i], ['Okonomiyaki & takoyaki', /okonomi|takoyaki|modan/i], ['Grill & meat', /yakiniku|wagyu|katsu|beef|eel|unagi/i],
   ['Street food', /stall|market|skewer|tamago|octopus|kushikatsu|butaman/i], ['Tofu & Kyoto', /tofu|yudofu|soba|kamameshi|kaiseki|udon/i],
   ['Sweets & café', /matcha|mochi|latte|coffee|cheese|zenzai|kuzukiri|parfait|donut|tart|daifuku|flat white/i], ['Izakaya', /izakaya|oden|sake|highball/i]];
 let eatFilter = 'All', eatCity = 'All', eatQ = '';
