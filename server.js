@@ -16,7 +16,7 @@ const ROOT = path.join(__dirname, 'app');
 const DATA_DIR = process.env.DATA_DIR || '/data';
 const FILE = path.join(DATA_DIR, 'state.json');
 
-const KEY_RE = /^(buy|pack|rate|lug:[A-Za-z0-9_-]{1,40})$/;   // only these keys are shared
+const KEY_RE = /^(buy|pack|rate|opts|lug:[A-Za-z0-9_-]{1,40})$/;   // only these keys are shared
 const FIELD_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const MAX_BODY = 256 * 1024;
 const MAX_FIELDS = 200;

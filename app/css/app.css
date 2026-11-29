@@ -267,3 +267,6 @@ body.noscroll{overflow:hidden}
 .nb-next .nb-exit{color:#fff;font-weight:600}
 :root[data-theme=dark] .nb-next{background:#A93A24}
 .badges .badge{white-space:normal}
+.optcard{display:flex;flex-direction:column;gap:8px;border:2px dashed var(--line)}
+.optcard.on{border:2px solid var(--green)}
+.optcard .btn{flex:none}

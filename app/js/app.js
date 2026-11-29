@@ -7,7 +7,7 @@ const MS_DAY = 864e5;
 
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SHARED_RE = /^(buy|pack|rate|lug:[A-Za-z0-9_-]{1,40})$/;   // synced between phones
+const SHARED_RE = /^(buy|pack|rate|opts|lug:[A-Za-z0-9_-]{1,40})$/;   // synced between phones
 const store = {
   get(k, d) { try { const v = localStorage.getItem('kt:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) {
@@ -17,6 +17,17 @@ const store = {
   }
 };
 const rate = () => Number(store.get('rate', T.phpPerYen)) || T.phpPerYen;
+
+/* Optional plan blocks (e.g. Katsuō-ji on Day 5). Stops with opt: shown only when that option is on;
+   noOpt: only when it's off. The choice is shared between phones (sync key 'opts'). */
+const toMinsRaw = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : 9999; };
+DAYS.forEach(d => { d.allStops = d.stops; });
+const optOn = id => !!(store.get('opts', {}) || {})[id];
+function applyOptions() {
+  for (const d of DAYS) d.stops = d.allStops.filter(s => (!s.opt || optOn(s.opt)) && (!s.noOpt || !optOn(s.noOpt)))
+    .map((s, i) => [s, i]).sort((a, b) => toMinsRaw(a[0].t) - toMinsRaw(b[0].t) || a[1] - b[1]).map(x => x[0]);
+}
+applyOptions();
 const yen = n => '¥' + Math.round(n).toLocaleString('en-US');
 const php = n => '₱' + Math.round(n * rate()).toLocaleString('en-US');
 const range = c => c[0] === c[1] ? yen(c[0]) : `${yen(c[0])}–${Math.round(c[1]).toLocaleString('en-US')}`;
@@ -312,7 +323,7 @@ function viewHome() {
     ${DAYS.map((d, i) => `
       <a class="card daycard${i === ti ? ' today' : ''}" href="#${d.id}">
         <div class="d"><small>${fmtDate(d.date, { weekday: 'short' })}</small><b>${fmtDate(d.date, { day: 'numeric' })}</b></div>
-        <div class="t"><b>${esc(d.title)}</b><span class="small muted">${esc(d.sum || d.stops.filter(s => s.k === 'place').slice(0, 4).map(s => s.n.split(' · ')[0]).join(' · ') || d.stops[0].n)}</span></div>
+        <div class="t"><b>${esc(d.title)}${(d.options || []).filter(o => optOn(o.id)).map(o => ' + ' + esc(o.title.split(' (')[0])).join('')}</b><span class="small muted">${esc(d.sum || d.stops.filter(s => s.k === 'place').slice(0, 4).map(s => s.n.split(' · ')[0]).join(' · ') || d.stops[0].n)}</span></div>
         <span class="city">${esc(d.city)}</span>
       </a>`).join('')}
     ${(() => { const b = budgetCalc(); return `<a class="card spread" style="text-decoration:none" href="#budget"><span><b>Trip budget for ${b.P}</b><br><span class="small muted">Excl. airfare & hotels · range ${esc(yen(round1k(b.total[0])))}–${esc(yen(round1k(b.total[2])))}</span></span><span style="text-align:right"><b style="font-size:20px">${esc(yen(round1k(b.total[1])))}</b><br><span class="small muted">≈ ${esc(php(round1k(b.total[1])))}</span></span></a>`; })()}
@@ -457,6 +468,10 @@ function viewDay(id) {
     </div>
     <div class="box blue"><b>Wear:</b> ${esc(d.wear)}<br><span class="muted small">${esc(d.sun)}</span></div>
     ${d.note ? `<div class="box amber">${esc(d.note)}</div>` : ''}
+    ${(d.options || []).map(o => { const on = optOn(o.id); return `<div class="card optcard${on ? ' on' : ''}">
+      <div class="spread"><span><span class="small muted">${on ? 'Added to ' + esc(d.tag) : 'Optional'}</span><br><b>${esc(o.title)}</b> <span class="jp" lang="ja">${esc(o.jp || '')}</span></span>
+      <button class="btn ${on ? 'dark' : ''}" type="button" data-opt="${esc(o.id)}" aria-pressed="${on}">${on ? '✓ Added' : 'Add to plan'}</button></div>
+      <span class="small">${esc(o.desc)}</span><span class="small muted">${esc(o.extra)}</span></div>`; }).join('')}
   </div>
   ${isToday ? `<div class="wrap">${nowBanner()}</div>` : ''}
   <div class="wrap">${routeCard(d)}</div>
@@ -908,6 +923,7 @@ const whoPicker = () => `<div class="theme who" role="group" aria-label="Who is 
 
 /* ---------- router ---------- */
 function route(keepScroll) {
+  applyOptions();
   let h = (location.hash || '#home').slice(1);
   if (h === 'today') { const i = todayIndex(); h = DAYS[i >= 0 ? i : (dayDiff(jstNow().date, T.end) > 0 ? DAYS.length - 1 : 0)].id; }
   let html, tab;
@@ -941,6 +957,10 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-sync-now]')) { syncNow(); return; }
   if (e.target.closest('[data-offline-go]')) { downloadOffline(); return; }
   if (e.target.closest('[data-reminders]')) { toggleReminders(); return; }
+  const ob = e.target.closest('[data-opt]');
+  if (ob) { const o = Object.assign({}, store.get('opts', {}) || {}); o[ob.dataset.opt] = !o[ob.dataset.opt]; store.set('opts', o);
+    const day = DAYS.find(d => (d.options || []).some(x => x.id === ob.dataset.opt)); const opt = day?.options.find(x => x.id === ob.dataset.opt);
+    const y = window.scrollY; route(true); window.scrollTo(0, y); toast(`${opt ? opt.title.split(' (')[0] : 'Option'} ${o[ob.dataset.opt] ? 'added to' : 'removed from'} ${day ? day.tag : 'the plan'}`); return; }
   const pv = e.target.closest('[data-preview]');
   if (pv) { setPreview(pv.dataset.preview === 'on' ? document.getElementById('preview-at')?.value : ''); toast(pv.dataset.preview === 'on' ? 'Previewing trip time' : 'Back to real time'); location.hash = 'home'; route(); return; }
   const tb = e.target.closest('[data-theme-btn]');
