@@ -11,6 +11,18 @@ window.TRIP = {
   phpPerYen: 0.38,
   checked: "Fares, hours and prices checked Nov 2026. Confirm anything critical on the day.",
 
+  /* Flights (Cebu Pacific). Times from your plan — confirm against the booking. Departure times are local. */
+  flights: {
+    out: { no: "5J828", airline: "Cebu Pacific", date: "2027-01-06", from: "MNL", fromCity: "Manila", fromT: "NAIA Terminal 3",
+           to: "KIX", toCity: "Osaka Kansai", toT: "Terminal 1", dep: "12:30", arr: "18:20", arrNote: "Japan time (1 h ahead)",
+           be: "09:30 at NAIA T3", checkin: "Counters usually close 1 h before departure (international)",
+           check: "Cebu Pacific's published schedule for this flight has shown 13:15–13:30 departures on some dates — use the time on your booking." },
+    ret: { no: "5J827", airline: "Cebu Pacific", date: "2027-01-12", from: "KIX", fromCity: "Osaka Kansai", fromT: "Terminal 1",
+           to: "MNL", toCity: "Manila", toT: "NAIA Terminal 3", dep: "19:00", arr: "≈ 22:50", arrNote: "Manila time",
+           be: "16:45 at KIX Terminal 1", checkin: "Counters usually close 1 h before departure (international)",
+           check: "Cebu Pacific's published schedule for this flight has shown 19:35–19:55 departures on some dates — use the time on your booking." }
+  },
+
   hotels: {
     kyoto: { n: "Hotel Resol Kyoto Kawaramachi Sanjo", q: "Hotel Resol Kyoto Kawaramachi Sanjo, 59-1 Daikokucho, Nakagyo Ward, Kyoto 604-8031", jp: "ホテルリソル京都 河原町三条", ll: [35.0081, 135.7694],
       addr: "59-1 Daikoku-cho, Kawaramachi-dori Sanjo-sagaru, Nakagyo-ku, Kyoto", tel: "+81 75-255-9269",
@@ -27,7 +39,7 @@ window.TRIP = {
     sun: "Sunset 17:03", walk: "≈ 2 km",
     wear: "Wear your warm layers on the plane — it's about 5°C when you land. Keep a jacket in your hand-carry.",
     stops: [
-      { t: "12:30", noDir: true, k: "flight", n: "Manila (NAIA T3) → Kansai Airport", ll: [34.4347, 135.2440], w: ["Kansai_International_Airport"],
+      { t: "12:30", noDir: true, k: "flight", flight: "out", n: "5J828 · Manila → Osaka Kansai", ll: [34.4347, 135.2440], w: ["Kansai_International_Airport"],
         d: "Depart NAIA Terminal 3. Land at KIX Terminal 1 around 18:20 Japan time (1 h ahead of Manila).",
         tip: "Fill in Visit Japan Web before you fly and screenshot both QR codes (immigration + customs)." },
       { t: "18:20", q: "Kansai International Airport Terminal 1", k: "place", n: "Land · immigration & customs", ll: [34.4347, 135.2440],
@@ -389,10 +401,10 @@ window.TRIP = {
           steps: ["Nankai Namba ticket gates are on 3F above Namba City.", "Rapi:t: all seats reserved, ≈ 38 min, ¥1,490.",
                   "Cheaper: Airport Express, ≈ 45 min, ≈ ¥970, no reservation.",
                   "Get off at Kansai-Airport (last stop) → Terminal 1."] } },
-      { t: "16:45", q: "Kansai International Airport Terminal 1", mode: "walking", k: "flight", n: "KIX Terminal 1 · check in", ll: [34.4347, 135.2440], w: ["Kansai_International_Airport"],
+      { t: "16:45", q: "Kansai International Airport Terminal 1", mode: "walking", k: "flight", flight: "ret", n: "KIX Terminal 1 · check in for 5J827", ll: [34.4347, 135.2440], w: ["Kansai_International_Airport"],
         d: "Arrive ≈ 2 h 15 min before departure. Check-in counters are on 4F.",
         tip: "Use up coins at the airport shops; keep ¥ notes for next trip." },
-      { t: "19:00", noDir: true, k: "flight", n: "Fly home · KIX → Manila", ll: [34.4347, 135.2440] }
+      { t: "19:00", noDir: true, k: "flight", n: "5J827 departs · KIX → Manila", ll: [34.4347, 135.2440] }
     ] }
   ],
 

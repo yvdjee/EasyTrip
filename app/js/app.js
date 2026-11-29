@@ -237,6 +237,8 @@ function viewHome() {
         <span class="city">${esc(d.city)}</span>
       </a>`).join('')}
     ${(() => { const b = budgetCalc(); return `<a class="card spread" style="text-decoration:none" href="#budget"><span><b>Trip budget for ${b.P}</b><br><span class="small muted">Excl. airfare & hotels · range ${esc(yen(round1k(b.total[0])))}–${esc(yen(round1k(b.total[2])))}</span></span><span style="text-align:right"><b style="font-size:20px">${esc(yen(round1k(b.total[1])))}</b><br><span class="small muted">≈ ${esc(php(round1k(b.total[1])))}</span></span></a>`; })()}
+    <h2 class="section-title">Flights</h2>
+    ${['out', 'ret'].map(k => T.flights?.[k] ? `<a class="card" style="text-decoration:none" href="#${k === 'out' ? DAYS[0].id : DAYS[DAYS.length - 1].id}">${flightBlock(T.flights[k], true)}</a>` : '').join('')}
     <h2 class="section-title">Hotels</h2>
     ${Object.values(T.hotels).map(h => `<div class="card list" style="gap:6px"><b>${esc(h.n)}</b>${h.jp ? `<span class="jp">${esc(h.jp)}</span>` : ''}<span class="small muted">${esc(h.addr)}</span><span class="small">${esc(h.note)}</span>
       <div class="actions"><a class="btn" href="${gmapsDir(h.q || llText(h.ll), 'transit')}" target="_blank" rel="noopener">${icon('pin')}Directions</a>${h.tel ? `<a class="btn" href="tel:${esc(h.tel.replace(/[^+\d]/g, ''))}">Call ${esc(h.tel)}</a>` : ''}</div></div>`).join('')}
@@ -283,6 +285,28 @@ function luggageBlock(L) {
   </div>`;
 }
 
+/* ---------- flights ---------- */
+function flightBlock(F, compact) {
+  if (!F) return '';
+  return `
+  <div class="pass">
+    <div class="pass-top"><span>${esc(F.airline)} · <b>${esc(F.no)}</b></span><span>${esc(fmtDate(F.date, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></div>
+    <div class="pass-route">
+      <div><b>${esc(F.from)}</b><span>${esc(F.fromCity)}</span><strong>${esc(F.dep)}</strong><small>${esc(F.fromT)}</small></div>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16l20-6-20-6 4 6z"/></svg>
+      <div style="text-align:right"><b>${esc(F.to)}</b><span>${esc(F.toCity)}</span><strong>${esc(F.arr)}</strong><small>${esc(F.toT)} · ${esc(F.arrNote)}</small></div>
+    </div>
+    ${compact ? '' : `
+    <div class="pass-rows">
+      <div><small>Be at the airport</small><b>${esc(F.be)}</b></div>
+      <div><small>Check-in</small><b>${esc(F.checkin)}</b></div>
+    </div>
+    <p class="small" style="margin:0;color:var(--amber)"><b>Check:</b> ${esc(F.check)}</p>
+    <div class="actions"><a class="btn" href="https://www.flightradar24.com/data/flights/${esc(F.no.toLowerCase())}" target="_blank" rel="noopener">${icon('ext')}Flight status</a>
+      <a class="btn" href="https://www.cebupacificair.com/" target="_blank" rel="noopener">${icon('ext')}Cebu Pacific: check in / bags</a></div>`}
+  </div>`;
+}
+
 function stopCard(s, d, i, state) {
   const h = s.hotel ? T.hotels[s.hotel] : null;
   const ll = s.ll || h?.ll;
@@ -303,6 +327,7 @@ function stopCard(s, d, i, state) {
       ${badges ? `<div class="badges">${badges}</div>` : ''}
       ${s.d ? `<p class="desc">${esc(s.d)}</p>` : ''}
       ${h ? `<p class="desc"><b>${esc(h.n)}</b><br><span class="muted small">${esc(h.addr)} · ${esc(h.note)}</span></p>` : ''}
+      ${s.flight ? flightBlock(T.flights?.[s.flight]) : ''}
       ${s.lug ? luggageBlock(T.luggage?.find(x => x.id === s.lug)) : ''}
       ${s.lugEnd ? `<a class="badge ${lugStatus(s.lugEnd)[1]}" style="text-decoration:none;align-self:flex-start" href="#pack">Luggage: ${esc(lugStatus(s.lugEnd)[0])}</a>` : ''}
       ${s.climb ? `<div class="climb">${esc(s.climb)}</div>` : ''}

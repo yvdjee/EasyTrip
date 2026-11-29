@@ -209,3 +209,19 @@ table.budget td{text-align:left;font-weight:400}
 table.budget .amt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 table.budget .mid{background:var(--bluesoft)}
 table.budget tfoot td{border-bottom:0}
+
+/* flight pass */
+.pass{display:flex;flex-direction:column;gap:10px;background:var(--tr-bg);border:1px solid var(--tr-line);border-radius:14px;padding:14px;color:var(--tr-ink)}
+.pass-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--tr-muted)}
+.pass-top b{color:var(--tr-ink)}
+.pass-route{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);align-items:center;gap:8px}
+.pass-route>div{display:flex;flex-direction:column}
+.pass-route b{font-size:28px;line-height:1.1;letter-spacing:.02em}
+.pass-route span{font-size:12px;color:var(--tr-muted)}
+.pass-route strong{font-size:18px;margin-top:4px}
+.pass-route small{font-size:11px;color:var(--tr-muted)}
+.pass-route svg{width:24px;height:24px;fill:none;stroke:var(--red);stroke-width:2}
+.pass-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.pass-rows div{background:var(--tr-cell);border-radius:10px;padding:8px}
+.pass-rows small{display:block;font-size:11px;color:var(--tr-muted)}
+.pass-rows b{font-size:13px}
