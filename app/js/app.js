@@ -7,11 +7,27 @@ const MS_DAY = 864e5;
 
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SHARED_RE = /^(buy|pack|rate|opts|lug:[A-Za-z0-9_-]{1,40})$/;   // synced between phones
 const store = {
   get(k, d) { try { const v = localStorage.getItem('kt:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('kt:' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } }
+  set(k, v) {
+    const prev = SHARED_RE.test(k) ? store.get(k, null) : undefined;
+    try { localStorage.setItem('kt:' + k, JSON.stringify(v)); } catch { /* storage unavailable */ }
+    if (prev !== undefined) syncQueue(k, prev, v);
+  }
 };
 const rate = () => Number(store.get('rate', T.phpPerYen)) || T.phpPerYen;
+
+/* Optional plan blocks (e.g. Katsuō-ji on Day 5). Stops with opt: shown only when that option is on;
+   noOpt: only when it's off. The choice is shared between phones (sync key 'opts'). */
+const toMinsRaw = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : 9999; };
+DAYS.forEach(d => { d.allStops = d.stops; });
+const optOn = id => !!(store.get('opts', {}) || {})[id];
+function applyOptions() {
+  for (const d of DAYS) d.stops = d.allStops.filter(s => (!s.opt || optOn(s.opt)) && (!s.noOpt || !optOn(s.noOpt)))
+    .map((s, i) => [s, i]).sort((a, b) => toMinsRaw(a[0].t) - toMinsRaw(b[0].t) || a[1] - b[1]).map(x => x[0]);
+}
+applyOptions();
 const yen = n => '¥' + Math.round(n).toLocaleString('en-US');
 const php = n => '₱' + Math.round(n * rate()).toLocaleString('en-US');
 const range = c => c[0] === c[1] ? yen(c[0]) : `${yen(c[0])}–${Math.round(c[1]).toLocaleString('en-US')}`;
@@ -35,9 +51,14 @@ const stopPlace = s => s.at || s.tr?.fromQ || s.go?.from || s.q || (s.hotel && T
 const gmapsSearch = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
 /* Japan time "now" */
+/* Preview clock: shift "now" to any trip moment (Settings, or ?now=2027-01-07T10:30 in the URL). Per phone only. */
+const clockOffset = () => Number(store.get('clock-offset', 0)) || 0;
+const jstEpoch = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5]) : null; };
+function setPreview(iso) { const t = jstEpoch(iso); store.set('clock-offset', t == null ? 0 : t - Date.now()); }
+try { const q = new URLSearchParams(location.search).get('now'); if (q) setPreview(q === 'off' ? '' : q); } catch { /* no query */ }
 function jstNow() {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .formatToParts(new Date()).reduce((a, x) => (a[x.type] = x.value, a), {});
+    .formatToParts(new Date(Date.now() + clockOffset())).reduce((a, x) => (a[x.type] = x.value, a), {});
   return { date: `${p.year}-${p.month}-${p.day}`, mins: (+p.hour) * 60 + (+p.minute) };
 }
 const toMins = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
@@ -59,6 +80,8 @@ const ICON = {
   pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
   loc: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  jp: '<path d="M4 5h16v11H9l-5 4z"/><path d="M9 9h6M12 9v4"/>',
+  dl: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   luggage: '<rect x="6" y="7" width="12" height="13" rx="2"/><path d="M9 7V4h6v3M10 11v5M14 11v5M8 20v1.5M16 20v1.5"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ICON.place}</svg>`;
@@ -142,12 +165,77 @@ function countdownText() {
   if (idx >= 0) return `Day ${idx + 1} of ${DAYS.length}`;
   return 'Trip complete';
 }
-function nextStop() {
-  const idx = todayIndex(); if (idx < 0) return null;
-  const n = jstNow(); const d = DAYS[idx];
-  const s = d.stops.find(x => toMins(x.t) != null && toMins(x.t) >= n.mins - 20) || null;
-  return s ? { d, s, i: d.stops.indexOf(s) } : null;
+/* ---------- live "Now" mode ---------- */
+const hhmm = m => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((m % 60) + 60) % 60).padStart(2, '0')}`;
+const fmtIn = m => m <= 0 ? 'now' : m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+const MOVE = new Set(['train', 'bus', 'taxi']);   // "leave by" applies to rides; flights show their own time
+function nowInfo() {
+  const n = jstNow(); const idx = DAYS.findIndex(d => d.date === n.date); if (idx < 0) return null;
+  const d = DAYS[idx];
+  const list = d.stops.map((s, i) => ({ s, i, m: toMins(s.t) })).filter(x => x.m != null);
+  const cur = [...list].reverse().find(x => x.m <= n.mins) || null;
+  const next = list.find(x => x.m > n.mins) || null;
+  let leave = null;
+  if (next && MOVE.has(next.s.k)) {
+    const dep = toMins(next.s.tr?.dep) ?? next.m;                      // "every ~10 min" → use the planned time
+    leave = { at: dep - 10, dep };
+  }
+  return { d, idx, n, cur, next, leave };
 }
+function nowBannerInner() {
+  const x = nowInfo(); if (!x) return '';
+  const { d, n, cur, next, leave } = x; const preview = !!clockOffset();
+  const nx = next?.s; const dir = nx ? stopDirections(nx) : null; const card = nx ? stopCardData(nx) : null;
+  const tomorrow = DAYS[x.idx + 1];
+  return `
+    <div class="spread"><span class="nb-clock"><span class="dot" aria-hidden="true"></span>Now · ${esc(hhmm(n.mins))} Japan · ${esc(d.tag)}</span>${preview ? '<a class="badge r" href="#pack" style="text-decoration:none">Preview time</a>' : ''}</div>
+    ${cur ? `<span class="small nb-cur">Now: <b>${esc(cur.s.n)}</b></span>` : ''}
+    ${nx ? `<a class="nb-next" href="#${d.id}">
+        <span class="nb-when">${leave ? `Leave by ${esc(hhmm(leave.at))}` : `Next · ${esc(nx.t)}`}<b class="nb-count">${esc(fmtIn((leave ? leave.at : next.m) - n.mins))}</b></span>
+        <b class="nb-title">${esc(nx.n)}</b>
+        ${nx.tr ? `<span class="small">${esc(nx.tr.line)} · Platform ${esc(nx.tr.plat)} · dep ${esc(nx.tr.dep)}</span><span class="small nb-exit">Exit: ${esc(nx.tr.exit)}</span>` : ''}
+        ${nx.flight && T.flights?.[nx.flight] ? `<span class="small">${esc(T.flights[nx.flight].no)} · ${esc(T.flights[nx.flight].fromT)}</span>` : ''}
+      </a>
+      <div class="actions">${dir ? `<a class="btn" href="${dir.url}" target="_blank" rel="noopener">${icon(nx.tr ? 'train' : 'pin')}${esc(dir.label)}</a>` : ''}${card ? `<button class="btn" type="button" data-card="s:${x.idx}:${next.i}">${icon('jp')}${nx.tr ? 'Ask staff' : 'Show driver'}</button>` : ''}</div>`
+    : `<span class="nb-title">Done for today${tomorrow ? ` — tomorrow starts ${esc(tomorrow.stops[0].t)}: ${esc(tomorrow.stops[0].n)}` : ''}</span>`}`;
+}
+const nowBanner = () => { const inner = nowBannerInner(); return inner ? `<section class="nowbar" data-now aria-live="polite">${inner}</section>` : ''; };
+function tickNow() { const html = nowBannerInner(); document.querySelectorAll('[data-now]').forEach(e => { e.innerHTML = html; }); checkReminders(); }
+
+/* Reminders: a heads-up ~5 min before you need to leave for a train, bus, taxi or flight.
+   Works while the app is open or recently used (iPhone: added to the Home Screen). */
+const remindersOn = () => !!store.get('reminders', false);
+function checkReminders() {
+  if (!remindersOn()) return;
+  const x = nowInfo(); if (!x || !x.leave || !x.next) return;
+  const left = x.leave.at - x.n.mins; if (left > 5 || left < -10) return;
+  const key = `fired:${x.d.date}:${x.next.s.t}`; if (store.get(key, false)) return; store.set(key, true);
+  const s = x.next.s;
+  const title = left <= 0 ? `Leave now: ${s.n}` : `Leave in ${left} min: ${s.n}`;
+  const body = s.tr ? `${s.tr.line} · Platform ${s.tr.plat} · dep ${s.tr.dep}` : (s.flight && T.flights?.[s.flight] ? `${T.flights[s.flight].no} · ${T.flights[s.flight].fromT}` : s.t);
+  toast(title); try { navigator.vibrate?.([200, 100, 200]); } catch { /* no vibration */ }
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      if (navigator.serviceWorker?.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, tag: key, icon: 'icon-192.png' }));
+      else new Notification(title, { body, tag: key, icon: 'icon-192.png' });
+    }
+  } catch { /* notifications unavailable */ }
+}
+async function toggleReminders() {
+  if (remindersOn()) { store.set('reminders', false); route(true); return; }
+  let ok = true;
+  try { if ('Notification' in window && Notification.permission === 'default') ok = (await Notification.requestPermission()) !== 'denied'; } catch { /* in-app only */ }
+  store.set('reminders', true); route(true);
+  toast(ok ? 'Reminders on' : 'Reminders on (in-app only — notifications blocked)');
+}
+const remindersCard = () => `<div class="card list" style="gap:8px"><b>Leave-by reminders</b>
+  <span class="small muted">A heads-up about 5 minutes before you need to leave for each train, bus, taxi or flight. Works while the app is open or recently used; on iPhone add the app to the Home Screen first.</span>
+  <button class="btn ${remindersOn() ? 'dark' : ''}" type="button" data-reminders style="align-self:flex-start">${remindersOn() ? '✓ Reminders on — turn off' : 'Turn on reminders'}</button></div>`;
+const previewCard = () => { const off = clockOffset(); const cur = off ? (() => { const n = jstNow(); return `${n.date}T${hhmm(n.mins)}`; })() : '2027-01-07T10:30';
+  return `<div class="card list" style="gap:8px"><b>Preview trip time</b>
+  <span class="small muted">Try the live "Now" bar before January. Only changes this phone.</span>
+  <label class="lug-form" style="grid-template-columns:1fr"><span class="small muted">Japan time</span><input type="datetime-local" id="preview-at" min="2027-01-06T00:00" max="2027-01-12T23:59" value="${esc(cur)}"></label>
+  <div class="actions"><button class="btn dark" type="button" data-preview="on">Preview this time</button>${off ? '<button class="btn" type="button" data-preview="off">Back to real time</button>' : ''}</div></div>`; };
 
 /* ---------- budget (computed from the itinerary; excludes airfare & hotels) ---------- */
 const B = T.budget || { pax: 2, meals: {}, dayMeals: {}, luggage: {}, bufferPct: 0, notIncluded: [] };
@@ -218,7 +306,7 @@ function viewBudget() {
 function viewHome() {
   const cities = [['Kyoto', DAYS[1]], ['Nara', DAYS[3]], ['Osaka', DAYS[5]]];
   const anyLive = cities.some(([, d]) => wxFor(d).live);
-  const nx = nextStop(); const ti = todayIndex();
+  const ti = todayIndex();
   return `
   <header class="hero">
     <div class="spread"><span class="small" style="color:#C9CDD8">Kyoto · Nara · Osaka</span><span class="pill red">${esc(countdownText())}</span></div>
@@ -228,15 +316,20 @@ function viewHome() {
     <p class="sub small">${anyLive ? 'Live forecast · Open-Meteo' : 'January averages — live forecast starts ~2 weeks before the trip'}</p>
   </header>
   <div class="wrap list">
-    ${nx ? `<a class="next" href="#${nx.d.id}"><span class="lbl">Up next · ${esc(nx.s.t)}</span><b>${esc(nx.s.n)}</b>${nx.s.tr ? `<span class="small">Platform ${esc(nx.s.tr.plat)} · ${esc(nx.s.tr.exit)}</span>` : ''}</a>` : ''}
+    ${!store.get('offline', null) && dayDiff(jstNow().date, T.end) <= 0 ? `<a class="card spread" style="text-decoration:none;border:2px solid var(--amber)" href="#pack"><span><b>Before you fly: save the trip offline</b><br><span class="small muted">Photos, walking routes & weather for all 7 days</span></span><span class="badge r">Not saved</span></a>` : ''}
+    ${!me() ? `<div class="card list" style="gap:8px"><b>Who's using this phone?</b><span class="small muted">So the other phone can see who ticked what.</span>${whoPicker()}</div>` : ''}
+    ${nowBanner()}
     <h2 class="section-title">Day by day</h2>
     ${DAYS.map((d, i) => `
       <a class="card daycard${i === ti ? ' today' : ''}" href="#${d.id}">
         <div class="d"><small>${fmtDate(d.date, { weekday: 'short' })}</small><b>${fmtDate(d.date, { day: 'numeric' })}</b></div>
-        <div class="t"><b>${esc(d.title)}</b><span class="small muted">${esc(d.sum || d.stops.filter(s => s.k === 'place').slice(0, 4).map(s => s.n.split(' · ')[0]).join(' · ') || d.stops[0].n)}</span></div>
+        <div class="t"><b>${esc(d.title)}${(d.options || []).filter(o => optOn(o.id)).map(o => ' + ' + esc(o.title.split(' (')[0])).join('')}</b><span class="small muted">${esc(d.sum || d.stops.filter(s => s.k === 'place').slice(0, 4).map(s => s.n.split(' · ')[0]).join(' · ') || d.stops[0].n)}</span></div>
         <span class="city">${esc(d.city)}</span>
       </a>`).join('')}
     ${(() => { const b = budgetCalc(); return `<a class="card spread" style="text-decoration:none" href="#budget"><span><b>Trip budget for ${b.P}</b><br><span class="small muted">Excl. airfare & hotels · range ${esc(yen(round1k(b.total[0])))}–${esc(yen(round1k(b.total[2])))}</span></span><span style="text-align:right"><b style="font-size:20px">${esc(yen(round1k(b.total[1])))}</b><br><span class="small muted">≈ ${esc(php(round1k(b.total[1])))}</span></span></a>`; })()}
+    <a class="card spread" style="text-decoration:none" href="#cards"><span><b>Show-to-staff cards</b><br><span class="small muted">Hotel address, places & phrases in big Japanese</span></span><span class="badge" lang="ja">日本語</span></a>
+    <h2 class="section-title">Flights</h2>
+    ${['out', 'ret'].map(k => T.flights?.[k] ? `<a class="card" style="text-decoration:none" href="#${k === 'out' ? DAYS[0].id : DAYS[DAYS.length - 1].id}">${flightBlock(T.flights[k], true)}</a>` : '').join('')}
     <h2 class="section-title">Hotels</h2>
     ${Object.values(T.hotels).map(h => `<div class="card list" style="gap:6px"><b>${esc(h.n)}</b>${h.jp ? `<span class="jp">${esc(h.jp)}</span>` : ''}<span class="small muted">${esc(h.addr)}</span><span class="small">${esc(h.note)}</span>
       <div class="actions"><a class="btn" href="${gmapsDir(h.q || llText(h.ll), 'transit')}" target="_blank" rel="noopener">${icon('pin')}Directions</a>${h.tel ? `<a class="btn" href="tel:${esc(h.tel.replace(/[^+\d]/g, ''))}">Call ${esc(h.tel)}</a>` : ''}</div></div>`).join('')}
@@ -279,7 +372,29 @@ function luggageBlock(L) {
       <label>Bags<input data-lug="${esc(L.id)}" data-f="bags" type="number" min="1" max="9" inputmode="numeric" value="${esc(st.bags)}"></label>
     </div>
     ${LUG_STEPS.map(([k, t]) => `<label class="check${st.steps[k] ? ' done' : ''}"><input type="checkbox" data-lug="${esc(L.id)}" data-step="${k}"${st.steps[k] ? ' checked' : ''}><span class="t"><b>${esc(t)}</b></span></label>`).join('')}
-    <p class="small muted" style="margin:0">Saved on this phone. Show the booking no. and hotel name to the front desk.</p>
+    <p class="small muted" style="margin:0">Shared with both phones${lastUpdate('lug:' + L.id) ? ' · ' + esc(lastUpdate('lug:' + L.id)) : ''}. Show the booking no. and hotel name to the front desk.</p>
+  </div>`;
+}
+
+/* ---------- flights ---------- */
+function flightBlock(F, compact) {
+  if (!F) return '';
+  return `
+  <div class="pass">
+    <div class="pass-top"><span>${esc(F.airline)} · <b>${esc(F.no)}</b></span><span>${esc(fmtDate(F.date, { weekday: 'short', month: 'short', day: 'numeric' }))}</span></div>
+    <div class="pass-route">
+      <div><b>${esc(F.from)}</b><span>${esc(F.fromCity)}</span><strong>${esc(F.dep)}</strong><small>${esc(F.fromT)}</small></div>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16l20-6-20-6 4 6z"/></svg>
+      <div style="text-align:right"><b>${esc(F.to)}</b><span>${esc(F.toCity)}</span><strong>${esc(F.arr)}</strong><small>${esc(F.toT)} · ${esc(F.arrNote)}</small></div>
+    </div>
+    ${compact ? '' : `
+    <div class="pass-rows">
+      <div><small>Be at the airport</small><b>${esc(F.be)}</b></div>
+      <div><small>Check-in</small><b>${esc(F.checkin)}</b></div>
+    </div>
+    <p class="small" style="margin:0;color:var(--amber)"><b>Check:</b> ${esc(F.check)}</p>
+    <div class="actions"><a class="btn" href="https://www.flightradar24.com/data/flights/${esc(F.no.toLowerCase())}" target="_blank" rel="noopener">${icon('ext')}Flight status</a>
+      <a class="btn" href="https://www.cebupacificair.com/" target="_blank" rel="noopener">${icon('ext')}Cebu Pacific: check in / bags</a></div>`}
   </div>`;
 }
 
@@ -303,6 +418,7 @@ function stopCard(s, d, i, state) {
       ${badges ? `<div class="badges">${badges}</div>` : ''}
       ${s.d ? `<p class="desc">${esc(s.d)}</p>` : ''}
       ${h ? `<p class="desc"><b>${esc(h.n)}</b><br><span class="muted small">${esc(h.addr)} · ${esc(h.note)}</span></p>` : ''}
+      ${s.flight ? flightBlock(T.flights?.[s.flight]) : ''}
       ${s.lug ? luggageBlock(T.luggage?.find(x => x.id === s.lug)) : ''}
       ${s.lugEnd ? `<a class="badge ${lugStatus(s.lugEnd)[1]}" style="text-decoration:none;align-self:flex-start" href="#pack">Luggage: ${esc(lugStatus(s.lugEnd)[0])}</a>` : ''}
       ${s.climb ? `<div class="climb">${esc(s.climb)}</div>` : ''}
@@ -327,7 +443,7 @@ function stopCard(s, d, i, state) {
           <span class="cost">${esc(range(e.c))}<small>${esc(rangePhp(e.c))}</small></span>
           ${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}
         </a>`).join('')}<span class="small muted">Per person, approx. Tap a place for photos, reviews & hours on Google Maps.</span></div>` : ''}
-      ${ll ? `<div class="actions">${dir ? `<a class="btn dark" href="${dir.url}" target="_blank" rel="noopener">${icon(s.tr ? 'train' : 'pin')}${dir.label}</a>` : ''}<a class="btn" href="#map-${d.id}">${icon('loc')}On map</a></div>` : ''}
+      ${ll ? `<div class="actions">${stopCardData(s) ? `<button class="btn" type="button" data-card="s:${DAYS.indexOf(d)}:${i}">${icon('jp')}${s.tr ? 'Ask staff' : 'Show driver'}</button>` : ''}${dir ? `<a class="btn dark" href="${dir.url}" target="_blank" rel="noopener">${icon(s.tr ? 'train' : 'pin')}${dir.label}</a>` : ''}<a class="btn" href="#map-${d.id}">${icon('loc')}On map</a></div>` : ''}
     </div></div>
   </div>
   ${s.leg && i < d.stops.length - 1 ? `<div class="leg">${icon('walk')}${esc(s.leg)}</div>` : ''}`;
@@ -352,7 +468,12 @@ function viewDay(id) {
     </div>
     <div class="box blue"><b>Wear:</b> ${esc(d.wear)}<br><span class="muted small">${esc(d.sun)}</span></div>
     ${d.note ? `<div class="box amber">${esc(d.note)}</div>` : ''}
+    ${(d.options || []).map(o => { const on = optOn(o.id); return `<div class="card optcard${on ? ' on' : ''}">
+      <div class="spread"><span><span class="small muted">${on ? 'Added to ' + esc(d.tag) : 'Optional'}</span><br><b>${esc(o.title)}</b> <span class="jp" lang="ja">${esc(o.jp || '')}</span></span>
+      <button class="btn ${on ? 'dark' : ''}" type="button" data-opt="${esc(o.id)}" aria-pressed="${on}">${on ? '✓ Added' : 'Add to plan'}</button></div>
+      <span class="small">${esc(o.desc)}</span><span class="small muted">${esc(o.extra)}</span></div>`; }).join('')}
   </div>
+  ${isToday ? `<div class="wrap">${nowBanner()}</div>` : ''}
   <div class="wrap">${routeCard(d)}</div>
   <section class="wrap tl" aria-label="Schedule">${d.stops.map((s, i) => stopCard(s, d, i, state(i))).join('')}</section>
   <div class="wrap actions">${idx > 0 ? `<a class="btn" href="#${DAYS[idx - 1].id}">← ${esc(DAYS[idx - 1].tag)}</a>` : ''}${idx < DAYS.length - 1 ? `<a class="btn dark" href="#${DAYS[idx + 1].id}">${esc(DAYS[idx + 1].tag)} →</a>` : ''}</div>
@@ -458,21 +579,30 @@ async function initRouteCard(d) {
 
   /* elevation along the walking legs (Open-Meteo, ~90 m terrain model) */
   try {
-    const ckey = 'elev:' + d.id + ':' + legs.map(l => l.walk ? Math.round(l.dist) : 0).join('-');
-    let prof = store.get(ckey, null);
-    if (!prof) {
-      const samples = []; let acc = 0;
-      legs.filter(l => l.walk).forEach(l => { for (let i = 0; i < l.geo.length; i++) { if (i) acc += hav(l.geo[i - 1], l.geo[i]); samples.push({ ll: l.geo[i], x: acc }); } });
-      const total = acc || 1; const N = Math.min(100, samples.length); const pick = [];
-      for (let i = 0; i < N; i++) { const target = total * i / (N - 1 || 1); pick.push(samples.reduce((b, s) => Math.abs(s.x - target) < Math.abs(b.x - target) ? s : b)); }
-      const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${pick.map(p => p.ll[0].toFixed(5)).join(',')}&longitude=${pick.map(p => p.ll[1].toFixed(5)).join(',')}`);
-      if (!r.ok) return;
-      const j = await r.json(); prof = pick.map((p, i) => [p.x, j.elevation[i]]); store.set(ckey, prof);
-    }
+    const prof = await elevationProfile(d, legs); if (!prof) return;
     let up = 0, down = 0; for (let i = 1; i < prof.length; i++) { const dz = prof[i][1] - prof[i - 1][1]; if (dz > 0) up += dz; else down -= dz; }
     if (sum) sum.textContent = summaryText(legs, { up: Math.round(up), down: Math.round(down) });
     drawElevation(prof);
   } catch (e) { console.warn("elevation", e); }
+}
+/* Elevation samples along the day's walking legs; cached per day + route shape. */
+async function elevationProfile(d, legs) {
+  const ckey = 'elev:' + d.id + ':' + legs.map(l => l.walk ? Math.round(l.dist) : 0).join('-');
+  const cached = store.get(ckey, null); if (cached) return cached;
+  const samples = []; let acc = 0;
+  legs.filter(l => l.walk).forEach(l => { for (let i = 0; i < l.geo.length; i++) { if (i) acc += hav(l.geo[i - 1], l.geo[i]); samples.push({ ll: l.geo[i], x: acc }); } });
+  if (samples.length < 2) return null;
+  const total = acc || 1; const N = Math.min(100, samples.length); const pick = [];
+  for (let i = 0; i < N; i++) { const target = total * i / (N - 1 || 1); pick.push(samples.reduce((b, s) => Math.abs(s.x - target) < Math.abs(b.x - target) ? s : b)); }
+  const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${pick.map(p => p.ll[0].toFixed(5)).join(',')}&longitude=${pick.map(p => p.ll[1].toFixed(5)).join(',')}`);
+  if (!r.ok) throw new Error('elevation ' + r.status);
+  const j = await r.json(); const prof = pick.map((p, i) => [p.x, j.elevation[i]]); store.set(ckey, prof); return prof;
+}
+/* Fetch and cache one day's walking routes + elevation without drawing (used by "Download for offline"). */
+async function prefetchDay(d) {
+  const legs = dayLegs(dayPoints(d));
+  for (const l of legs) { if (!l.walk) continue; const r = await footRoute(l.a.ll, l.b.ll); l.dist = r.dist; l.geo = r.geo; }
+  await elevationProfile(d, legs);
 }
 function drawElevation(prof) {
   const box = document.getElementById('elev'); if (!box || prof.length < 2) return;
@@ -565,6 +695,7 @@ function viewPack() {
   <div class="wrap list">
     <h1 style="font-size:30px">Must-buy</h1>
     ${checklist('buy', T.mustBuy, b => `<b>${esc(b.n)}</b><br><span class="small muted">${esc(b.where)} · ${esc(range(b.c))} (${esc(rangePhp(b.c))})</span>${b.note ? `<br><span class="small" style="color:var(--redink)">${esc(b.note)}</span>` : ''}`)}
+    <a class="card spread" style="text-decoration:none" href="#cards"><span><b>Show-to-staff cards</b><br><span class="small muted">Big Japanese text for taxis, hotels & stations</span></span><span class="badge" lang="ja">日本語</span></a>
     <a class="card spread" style="text-decoration:none" href="#budget"><span><b>Trip budget</b><br><span class="small muted">Transport, tickets, food & luggage for 2</span></span><span class="badge">${esc(yen(round1k(budgetCalc().total[1])))}</span></a>
     <h2 class="section-title">Luggage delivery</h2>
     ${(T.luggage || []).map(L => { const d = DAYS.find(x => x.id === L.day); const [lab, cls] = lugStatus(L.id); const st = lugState(L.id);
@@ -575,16 +706,224 @@ function viewPack() {
     <div class="card"><table>${T.phrases.map(p => `<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td></tr>`).join('')}</table></div>
     <h2 class="section-title">Emergency</h2>
     <div class="card"><table>${T.emergency.map(p => `<tr><td>${esc(p[0])}</td><td><a href="tel:${esc(p[1].replace(/[^+\d]/g, ''))}">${esc(p[1])}</a></td></tr>`).join('')}</table></div>
+    <h2 class="section-title" id="offline">Offline</h2>
+    ${offlineCard()}
     <h2 class="section-title">Settings</h2>
+    ${remindersCard()}
+    ${previewCard()}
+    <div class="card list" style="gap:8px"><b>Who's using this phone?</b><span class="small muted">Shown as "Updated by …" on the other phone.</span>${whoPicker()}</div>
+    <div class="card list" style="gap:6px"><b>Sync</b><span class="badge" data-sync-status style="align-self:flex-start;white-space:normal"></span><span class="small muted">Must-buy, packing, luggage tracker and peso rate are shared between both phones. Theme stays per phone.</span><button class="btn" type="button" data-sync-now style="align-self:flex-start">Sync now</button></div>
     <div class="card spread"><span><b>Theme</b><br><span class="small muted">Saved on this phone</span></span>${themeSwitch()}</div>
     <label class="card list" style="gap:6px"><b>Peso per yen</b><span class="small muted">Used for all ₱ estimates. Check today's rate before the trip.</span>
       <input class="search" id="rate" type="number" step="0.01" min="0.1" max="1" value="${rate()}" inputmode="decimal"></label>
-    <p class="small muted">Checklists are saved on this phone only.</p>
+
   </div>`;
 }
 
+/* ---------- "show the driver / staff" cards ----------
+   Big Japanese text to hold up to a taxi driver, hotel desk or station staff. */
+function stopCardData(s) {
+  const h = s.hotel ? T.hotels[s.hotel] : (s.go?.to && /Resol/i.test(s.go.to) ? T.hotels.kyoto : null);
+  if (h) return h.jp ? { label: 'Taxi / hotel', jp: h.jp, line: 'この住所までお願いします。', ro: 'Kono jūsho made onegaishimasu.', addr: h.jpAddr || '', en: h.n + (h.addr ? ' — ' + h.addr : ''), tel: h.tel } : null;
+  if (s.tr?.toJp) return { label: 'Station staff', jp: s.tr.toJp, line: `${s.tr.toJp}まで行きたいです。何番線ですか？`, ro: `… made ikitai desu. Nan-bansen desu ka?`, en: `I'd like to go to ${s.tr.to}. Which platform?` };
+  if (s.jp) return { label: 'Taxi', jp: s.jp, line: 'ここまでお願いします。', ro: 'Koko made onegaishimasu.', en: `Please take me here: ${s.n}` };
+  return null;
+}
+function cardById(id) {
+  const [kind, a, b] = String(id).split(':');
+  if (kind === 'p') { const c = T.jpCards?.[+a]; return c && { label: c.cat, jp: c.jp, ro: c.ro, en: c.en, phrase: true }; }
+  if (kind === 'h') { const h = T.hotels[a]; return h && h.jp ? stopCardData({ hotel: a }) : null; }
+  if (kind === 's') { const s = DAYS[+a]?.stops[+b]; return s && stopCardData(s); }
+  return null;
+}
+let wakeLock = null;
+function openCard(id) {
+  const c = cardById(id); if (!c) return;
+  let el = document.getElementById('bigcard');
+  if (!el) { el = document.createElement('div'); el.id = 'bigcard'; el.className = 'bigcard'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.append(el); }
+  el.innerHTML = `
+    <div class="bc-top"><span>${esc(c.label)}</span><button type="button" class="btn" data-card-close>Close</button></div>
+    <div class="bc-body" lang="ja">
+      ${c.phrase ? `<p class="bc-main">${esc(c.jp)}</p>` : `<p class="bc-main">${esc(c.jp)}</p>${c.addr ? `<p class="bc-addr">${esc(c.addr)}</p>` : ''}<p class="bc-line">${esc(c.line)}</p>`}
+      ${c.tel ? `<p class="bc-addr">☎ ${esc(c.tel)}</p>` : ''}
+    </div>
+    <div class="bc-foot"><p>${esc(c.en)}</p>${c.ro ? `<p class="muted">${esc(c.ro)}</p>` : ''}</div>`;
+  el.hidden = false; document.body.classList.add('noscroll');
+  el.querySelector('[data-card-close]').focus();
+  try { navigator.wakeLock?.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch { /* not supported */ }
+}
+function closeCard() {
+  const el = document.getElementById('bigcard'); if (!el || el.hidden) return;
+  el.hidden = true; document.body.classList.remove('noscroll');
+  try { wakeLock?.release(); } catch { /* ignore */ } wakeLock = null;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+
+function viewCards() {
+  const cats = [...new Set((T.jpCards || []).map(c => c.cat))];
+  const btn = (id, title, sub) => `<button type="button" class="card cardbtn" data-card="${esc(id)}"><span lang="ja" class="cb-jp">${esc(title)}</span><span class="small muted">${esc(sub)}</span></button>`;
+  return `
+  <div class="wrap list">
+    <a class="small" style="color:var(--blue);font-weight:600;text-decoration:none" href="#pack">← Buy & pack</a>
+    <h1 style="font-size:30px">Show-to-staff cards</h1>
+    <p class="muted" style="margin:0">Tap a card for big Japanese text to show a taxi driver, hotel desk or station staff. Works offline.</p>
+    <h2 class="section-title">Hotels</h2>
+    ${Object.entries(T.hotels).map(([k, h]) => h.jp ? btn('h:' + k, h.jp, h.n) : `<div class="card small muted">${esc(h.n)} — add its Japanese name in data.js to get a taxi card.</div>`).join('')}
+    ${cats.map(c => `<h2 class="section-title">${esc(c)}</h2>${T.jpCards.map((p, i) => p.cat === c ? btn('p:' + i, p.jp, p.en) : '').join('')}`).join('')}
+    <h2 class="section-title">Places & stations</h2>
+    ${DAYS.map((d, di) => { const items = d.stops.map((s, si) => { const cd = stopCardData(s); return cd && !s.hotel ? btn(`s:${di}:${si}`, cd.jp, `${d.tag} · ${s.n}`) : ''; }).join('');
+      return items ? `<h3 class="cb-day">${esc(d.tag)} · ${esc(fmtDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' }))}</h3>${items}` : ''; }).join('')}
+  </div>`;
+}
+
+/* ---------- download for offline ----------
+   Saves every place photo, each day's walking routes + elevation and the latest forecast, and asks the
+   browser to keep them. OpenStreetMap tiles are NOT bulk-downloaded (their usage policy forbids it);
+   map areas you've already viewed stay cached, and pins + routes still draw offline. */
+const offline = { running: false, done: 0, total: 0 };
+async function pool(tasks, n, tick) {
+  let i = 0; const out = [];
+  await Promise.all(Array.from({ length: n }, async () => { while (i < tasks.length) { const k = i++; try { out[k] = await tasks[k](); } catch { out[k] = 'fail'; } tick(); } }));
+  return out;
+}
+async function downloadOffline() {
+  if (offline.running) return;
+  offline.running = true;
+  try { await navigator.storage?.persist?.(); } catch { /* not supported */ }
+  const seen = new Set(), photoTasks = [];
+  DAYS.forEach(d => d.stops.forEach(s => {
+    if (!s.w) return; const key = s.w.join('|'); if (seen.has(key)) return; seen.add(key);
+    photoTasks.push(async () => {
+      for (const t of s.w) {
+        const p = await lookupPhoto(t); if (!p) continue;
+        const r = await fetch(p.src, { mode: 'cors' });               // goes through the service worker → cached
+        if (r.ok) { await r.blob(); return 'photo'; }
+        photoCache[t] = null; store.set(PHOTO_KEY, photoCache);
+      }
+      return 'none';
+    });
+  }));
+  const dayTasks = DAYS.map(d => async () => { await prefetchDay(d); return 'day'; });
+  const wxTask = async () => { live._at = 0; await loadWeather(); return live._at ? 'wx' : 'wx-later'; };
+  const tasks = [...photoTasks, ...dayTasks, wxTask];
+  offline.total = tasks.length; offline.done = 0; renderOffline();
+  const res = await pool(tasks, 4, () => { offline.done++; renderOffline(); });
+  const info = { at: Date.now(), photos: res.filter(r => r === 'photo').length, photoTotal: photoTasks.length,
+    days: res.filter(r => r === 'day').length, failed: res.filter(r => r === 'fail').length, wx: res.includes('wx') };
+  store.set('offline', info); offline.running = false; renderOffline();
+  toast(info.failed ? `Saved — ${info.failed} item${info.failed > 1 ? 's' : ''} missing, try again on Wi-Fi` : 'Trip saved for offline');
+}
+function offlineStatus() {
+  if (offline.running) {
+    const pct = offline.total ? Math.round(offline.done / offline.total * 100) : 0;
+    return `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+      <span class="small">Saving… ${offline.done} of ${offline.total}</span>`;
+  }
+  const info = store.get('offline', null);
+  const swOk = !!navigator.serviceWorker?.controller;
+  return `${info ? `<span class="badge ${info.failed ? 'r' : 'g'}" style="align-self:flex-start;white-space:normal">Saved ${esc(new Date(info.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>
+      <span class="small">${info.photos}/${info.photoTotal} photos · ${info.days}/${DAYS.length} day routes & elevation · weather ${info.wx ? '✓' : 'from ~2 weeks before the trip'}</span>`
+    : '<span class="badge r" style="align-self:flex-start">Not downloaded yet</span>'}
+    <button class="btn dark" type="button" data-offline-go style="align-self:flex-start">${icon('dl')}${info ? 'Update download' : 'Download for offline'}</button>
+    <span class="small muted">About 5–10 MB. Best on Wi-Fi the night before you fly, and again before Day 1 for the latest weather.</span>
+    ${swOk ? '' : '<span class="small" style="color:var(--amber)"><b>Note:</b> full offline mode needs the https://…ts.net link, added to the Home Screen.</span>'}
+    <span class="small muted">Street maps aren't bulk-downloaded (OpenStreetMap doesn't allow it). Offline, the app still shows pins and walking routes. For full offline street maps, install <a href="https://organicmaps.app/" target="_blank" rel="noopener">Organic Maps</a> and download Kyoto, Nara & Osaka.</span>`;
+}
+function renderOffline() { document.querySelectorAll('[data-offline]').forEach(e => { e.innerHTML = offlineStatus(); }); }
+const offlineCard = () => `<div class="card list" style="gap:8px"><b>Download for offline</b><div class="list" style="gap:8px" data-offline>${offlineStatus()}</div></div>`;
+
+/* ---------- sync between phones (server.js /api/state) ----------
+   Shared values are flattened to fields; each field carries its own timestamp so two phones can tick
+   different items at once. Works offline: changes queue on the phone and go up when back online. */
+const flat = v => { if (v === null || typeof v !== 'object') return { _: v }; const o = {};
+  for (const [a, b] of Object.entries(v)) { if (b && typeof b === 'object') for (const [c, d] of Object.entries(b)) o[a + '__' + c] = d; else o[a] = b; } return o; };
+const unflat = o => { const ks = Object.keys(o); if (ks.length === 1 && ks[0] === '_') return o._; const r = {};
+  for (const [a, b] of Object.entries(o)) { const i = a.indexOf('__'); if (i > 0) (r[a.slice(0, i)] ||= {})[a.slice(i + 2)] = b; else r[a] = b; } return r; };
+const rawGet = k => { try { const v = localStorage.getItem('kt:' + k); return v == null ? null : JSON.parse(v); } catch { return null; } };
+const rawSet = (k, v) => { try { localStorage.setItem('kt:' + k, JSON.stringify(v)); } catch { /* full */ } };
+const sync = { status: 'starting', last: 0, meta: rawGet('sync-meta') || {}, queue: rawGet('sync-queue') || [], timer: null, pending: false };
+const me = () => rawGet('me') || '';
+function syncQueue(k, prev, next) {
+  const a = flat(prev ?? {}), b = flat(next ?? {}), now = Date.now();
+  for (const f of Object.keys(b)) {
+    if (a[f] === b[f]) continue;
+    const v = b[f]; if (!(v === null || ['string', 'number', 'boolean'].includes(typeof v))) continue;
+    sync.queue = sync.queue.filter(c => !(c.k === k && c.f === f));
+    sync.queue.push({ k, f, v, ts: now, by: me() });
+    (sync.meta[k] ||= {})[f] = { ts: now, by: me() };
+  }
+  rawSet('sync-queue', sync.queue); rawSet('sync-meta', sync.meta);
+  clearTimeout(sync.timer); sync.timer = setTimeout(syncNow, 400);
+  renderSyncStatus();
+}
+function applyRemote(state) {
+  let changed = false, who = '';
+  for (const [k, fields] of Object.entries(state || {})) {
+    if (!SHARED_RE.test(k) || !fields || typeof fields !== 'object') continue;
+    const local = flat(rawGet(k) ?? {}); let touched = false;
+    for (const [f, rec] of Object.entries(fields)) {
+      const mine = sync.meta[k]?.[f]?.ts || 0;
+      if (!rec || !(rec.ts > mine)) continue;
+      local[f] = rec.v; (sync.meta[k] ||= {})[f] = { ts: rec.ts, by: rec.by || '' }; touched = true;
+      if (rec.by && rec.by !== me()) who = rec.by;
+    }
+    if (touched) { rawSet(k, unflat(local)); changed = true; }
+  }
+  if (changed) { rawSet('sync-meta', sync.meta); refreshAfterSync(who); }
+}
+async function syncNow() {
+  if (sync.busy) { sync.pending = true; return; }
+  sync.busy = true;
+  try {
+    const sending = sync.queue.slice();
+    const r = sending.length
+      ? await fetch('api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes: sending }), cache: 'no-store' })
+      : await fetch('api/state', { cache: 'no-store' });
+    if (!r.ok) throw new Error('http ' + r.status);
+    const j = await r.json(); if (!j || !j.ok) throw new Error('bad reply');
+    if (sending.length) { sync.queue = sync.queue.filter(c => !sending.includes(c)); rawSet('sync-queue', sync.queue); }
+    applyRemote(j.state); sync.status = 'ok'; sync.last = Date.now();
+  } catch {
+    sync.status = (sync.status === 'starting' || sync.status === 'local') && !sync.last ? 'local' : 'offline';
+  } finally {
+    sync.busy = false; renderSyncStatus();
+    if (sync.pending) { sync.pending = false; syncNow(); }
+  }
+}
+let deferredRefresh = false;
+const isTyping = () => { const el = document.activeElement; return !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(el.type))); };
+function refreshAfterSync(who) {
+  if (who) toast(`Updated by ${who}`);
+  if (isTyping()) { deferredRefresh = true; return; }   // don't yank a field mid-typing (checkboxes are fine)
+  const y = window.scrollY; route(true); window.scrollTo(0, y);
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (deferredRefresh && !isTyping()) { deferredRefresh = false; const y = window.scrollY; route(true); window.scrollTo(0, y); }
+}, 300));
+function syncLabel() {
+  const n = sync.queue.length;
+  if (sync.status === 'local') return ['Not connected to the trip server — changes stay on this phone', 'r'];
+  if (sync.status === 'offline') return [`Offline${n ? ` — ${n} change${n > 1 ? 's' : ''} waiting` : ''}; will sync when back online`, 'r'];
+  if (sync.status === 'starting') return ['Connecting…', ''];
+  if (n) return [`Syncing ${n} change${n > 1 ? 's' : ''}…`, ''];
+  return [`Synced with ${me() ? (T.travellers.filter(t => t !== me()).join(' & ') || 'the other phone') : 'the other phone'} · ${new Date(sync.last).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, 'g'];
+}
+function renderSyncStatus() { const [t, c] = syncLabel(); document.querySelectorAll('[data-sync-status]').forEach(e => { e.textContent = t; e.className = 'badge ' + c; }); }
+function lastUpdate(k) {
+  let best = null; for (const rec of Object.values(sync.meta[k] || {})) if (rec?.ts && (!best || rec.ts > best.ts)) best = rec;
+  return best && best.by ? `Last change by ${best.by} · ${new Date(best.ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
+}
+let toastTimer;
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+const whoPicker = () => `<div class="theme who" role="group" aria-label="Who is using this phone">${T.travellers.map(n => `<button type="button" data-me="${esc(n)}" aria-pressed="${me() === n}">${esc(n)}</button>`).join('')}</div>`;
+
 /* ---------- router ---------- */
-function route() {
+function route(keepScroll) {
+  applyOptions();
   let h = (location.hash || '#home').slice(1);
   if (h === 'today') { const i = todayIndex(); h = DAYS[i >= 0 ? i : (dayDiff(jstNow().date, T.end) > 0 ? DAYS.length - 1 : 0)].id; }
   let html, tab;
@@ -593,6 +932,7 @@ function route() {
   else if (h === 'eat') { html = viewEat(); tab = 'eat'; }
   else if (h === 'pack') { html = viewPack(); tab = 'pack'; }
   else if (h === 'budget') { html = viewBudget(); tab = 'pack'; }
+  else if (h === 'cards') { html = viewCards(); tab = 'pack'; }
   else { html = viewHome(); tab = 'home'; }
   if (tab !== 'map' && mapObj) { mapObj.remove(); mapObj = null; }
   if (routeMap) { routeMap.remove(); routeMap = null; }
@@ -601,13 +941,28 @@ function route() {
   document.querySelector('.chips [aria-current=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   wirePhotos();
   if (tab === 'day') { const dd = DAYS.find(x => x.id === h); if (dd) initRouteCard(dd); }
+  if (keepScroll) { renderSyncStatus(); return; }
   if (tab === 'day') {
     const now = document.querySelector('.stop.now');
     if (now) setTimeout(() => now.scrollIntoView({ block: 'start' }), 50); else window.scrollTo(0, 0);
   } else window.scrollTo(0, 0);
+  renderSyncStatus();
 }
 
 document.addEventListener('click', e => {
+  const cb = e.target.closest('[data-card]'); if (cb) { openCard(cb.dataset.card); return; }
+  if (e.target.closest('[data-card-close]') || e.target.id === 'bigcard') { closeCard(); return; }
+  const mb = e.target.closest('[data-me]');
+  if (mb) { rawSet('me', mb.dataset.me); route(true); toast(`This phone: ${mb.dataset.me}`); return; }
+  if (e.target.closest('[data-sync-now]')) { syncNow(); return; }
+  if (e.target.closest('[data-offline-go]')) { downloadOffline(); return; }
+  if (e.target.closest('[data-reminders]')) { toggleReminders(); return; }
+  const ob = e.target.closest('[data-opt]');
+  if (ob) { const o = Object.assign({}, store.get('opts', {}) || {}); o[ob.dataset.opt] = !o[ob.dataset.opt]; store.set('opts', o);
+    const day = DAYS.find(d => (d.options || []).some(x => x.id === ob.dataset.opt)); const opt = day?.options.find(x => x.id === ob.dataset.opt);
+    const y = window.scrollY; route(true); window.scrollTo(0, y); toast(`${opt ? opt.title.split(' (')[0] : 'Option'} ${o[ob.dataset.opt] ? 'added to' : 'removed from'} ${day ? day.tag : 'the plan'}`); return; }
+  const pv = e.target.closest('[data-preview]');
+  if (pv) { setPreview(pv.dataset.preview === 'on' ? document.getElementById('preview-at')?.value : ''); toast(pv.dataset.preview === 'on' ? 'Previewing trip time' : 'Back to real time'); location.hash = 'home'; route(); return; }
   const tb = e.target.closest('[data-theme-btn]');
   if (tb) { store.set('theme', tb.dataset.themeBtn); applyTheme(tb.dataset.themeBtn); return; }
   const c = e.target.closest('[data-city],[data-cui]'); if (!c) return;
@@ -635,7 +990,16 @@ document.addEventListener('input', e => {
 window.addEventListener('hashchange', route);
 route();
 loadWeather();
-setInterval(() => { if (/^#(home|today|day-)/.test(location.hash || '#home')) route(); }, 5 * 60e3);
+if (!rawGet('sync-init')) {   // first run with sync: share what this phone already has
+  for (let i = 0; i < localStorage.length; i++) { const full = localStorage.key(i); if (!full?.startsWith('kt:')) continue; const k = full.slice(3); if (SHARED_RE.test(k)) syncQueue(k, null, rawGet(k)); }
+  rawSet('sync-init', true);
+}
+syncNow();
+setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+window.addEventListener('online', syncNow);
+setInterval(() => { if (/^#(home|today|day-)/.test(location.hash || '#home') && !isTyping()) { const y = window.scrollY; route(true); window.scrollTo(0, y); } }, 5 * 60e3);
+setInterval(tickNow, 30000); tickNow();
 
 /* offline support when deployed */
 try { if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* not allowed here */ }

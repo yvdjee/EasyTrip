@@ -1,3 +1,7 @@
 .git
 *.md
 *.zip
+.env
+.env.example
+tailscale/state/
+.gitignore
