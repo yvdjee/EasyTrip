@@ -28,19 +28,22 @@ reachable only by devices signed in to your tailnet.
 
 1. Tailscale admin console → **DNS**: turn on **MagicDNS** and **HTTPS Certificates**.
 2. **Settings → Keys** → generate an auth key (reusable off, pre-approved on).
-3. On the NAS (e.g. UGREEN DXP2800, via SSH or the Docker app's compose project):
-   ```bash
-   git clone -b main https://github.com/yvdjee/EasyTrip.git && cd EasyTrip
-   cp .env.example .env        # paste the auth key into .env
-   docker compose -f docker-compose.tailscale.yml up -d --build
-   ```
+3. **Portainer** (on the NAS): Stacks → Add stack → **Repository**
+   - Repository URL: `https://github.com/yvdjee/EasyTrip`, reference `refs/heads/main`
+   - Compose path: `docker-compose.tailscale.yml`
+   - **Environment variables** → add `TS_AUTHKEY` = your key. Do **not** commit a `.env`: this repo is public.
+   - Deploy. Optional: turn on automatic updates (polling) to redeploy when `main` changes.
+
+   Or from SSH: `cp .env.example .env` (add the key), then
+   `docker compose -f docker-compose.tailscale.yml up -d --build`.
 4. Install Tailscale on both phones, sign in to the same tailnet, open
    `https://kansai-trip.<your-tailnet>.ts.net`, then Share → **Add to Home Screen**.
 
 Keep Tailscale switched on in Japan. Photos, maps and weather load over the phone's
 normal internet, and the app keeps working offline after the first visit.
 
-Update after changes: `git pull && docker compose -f docker-compose.tailscale.yml up -d --build`.
+Update after changes: Portainer → the stack → **Pull and redeploy** (or `git pull && docker compose -f docker-compose.tailscale.yml up -d --build`).
+The auth key is only used for the first login; the login is kept in the `ts-state` volume, so the key can expire afterwards.
 
 ## Edit the itinerary
 Everything lives in `app/js/data.js` (times, trains, food, budgets, hotels).

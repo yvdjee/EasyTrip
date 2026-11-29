@@ -1,0 +1,3 @@
+# Tailscale with the Serve config baked in, so Portainer Git stacks need no bind mounts.
+FROM tailscale/tailscale:latest
+COPY tailscale/serve.json /config/serve.json
