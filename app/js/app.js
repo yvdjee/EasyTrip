@@ -64,6 +64,7 @@ const ICON = {
   pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
   loc: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  dl: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   luggage: '<rect x="6" y="7" width="12" height="13" rx="2"/><path d="M9 7V4h6v3M10 11v5M14 11v5M8 20v1.5M16 20v1.5"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ICON.place}</svg>`;
@@ -233,6 +234,7 @@ function viewHome() {
     <p class="sub small">${anyLive ? 'Live forecast · Open-Meteo' : 'January averages — live forecast starts ~2 weeks before the trip'}</p>
   </header>
   <div class="wrap list">
+    ${!store.get('offline', null) && dayDiff(jstNow().date, T.end) <= 0 ? `<a class="card spread" style="text-decoration:none;border:2px solid var(--amber)" href="#pack"><span><b>Before you fly: save the trip offline</b><br><span class="small muted">Photos, walking routes & weather for all 7 days</span></span><span class="badge r">Not saved</span></a>` : ''}
     ${!me() ? `<div class="card list" style="gap:8px"><b>Who's using this phone?</b><span class="small muted">So the other phone can see who ticked what.</span>${whoPicker()}</div>` : ''}
     ${nx ? `<a class="next" href="#${nx.d.id}"><span class="lbl">Up next · ${esc(nx.s.t)}</span><b>${esc(nx.s.n)}</b>${nx.s.tr ? `<span class="small">Platform ${esc(nx.s.tr.plat)} · ${esc(nx.s.tr.exit)}</span>` : ''}</a>` : ''}
     <h2 class="section-title">Day by day</h2>
@@ -489,21 +491,30 @@ async function initRouteCard(d) {
 
   /* elevation along the walking legs (Open-Meteo, ~90 m terrain model) */
   try {
-    const ckey = 'elev:' + d.id + ':' + legs.map(l => l.walk ? Math.round(l.dist) : 0).join('-');
-    let prof = store.get(ckey, null);
-    if (!prof) {
-      const samples = []; let acc = 0;
-      legs.filter(l => l.walk).forEach(l => { for (let i = 0; i < l.geo.length; i++) { if (i) acc += hav(l.geo[i - 1], l.geo[i]); samples.push({ ll: l.geo[i], x: acc }); } });
-      const total = acc || 1; const N = Math.min(100, samples.length); const pick = [];
-      for (let i = 0; i < N; i++) { const target = total * i / (N - 1 || 1); pick.push(samples.reduce((b, s) => Math.abs(s.x - target) < Math.abs(b.x - target) ? s : b)); }
-      const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${pick.map(p => p.ll[0].toFixed(5)).join(',')}&longitude=${pick.map(p => p.ll[1].toFixed(5)).join(',')}`);
-      if (!r.ok) return;
-      const j = await r.json(); prof = pick.map((p, i) => [p.x, j.elevation[i]]); store.set(ckey, prof);
-    }
+    const prof = await elevationProfile(d, legs); if (!prof) return;
     let up = 0, down = 0; for (let i = 1; i < prof.length; i++) { const dz = prof[i][1] - prof[i - 1][1]; if (dz > 0) up += dz; else down -= dz; }
     if (sum) sum.textContent = summaryText(legs, { up: Math.round(up), down: Math.round(down) });
     drawElevation(prof);
   } catch (e) { console.warn("elevation", e); }
+}
+/* Elevation samples along the day's walking legs; cached per day + route shape. */
+async function elevationProfile(d, legs) {
+  const ckey = 'elev:' + d.id + ':' + legs.map(l => l.walk ? Math.round(l.dist) : 0).join('-');
+  const cached = store.get(ckey, null); if (cached) return cached;
+  const samples = []; let acc = 0;
+  legs.filter(l => l.walk).forEach(l => { for (let i = 0; i < l.geo.length; i++) { if (i) acc += hav(l.geo[i - 1], l.geo[i]); samples.push({ ll: l.geo[i], x: acc }); } });
+  if (samples.length < 2) return null;
+  const total = acc || 1; const N = Math.min(100, samples.length); const pick = [];
+  for (let i = 0; i < N; i++) { const target = total * i / (N - 1 || 1); pick.push(samples.reduce((b, s) => Math.abs(s.x - target) < Math.abs(b.x - target) ? s : b)); }
+  const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${pick.map(p => p.ll[0].toFixed(5)).join(',')}&longitude=${pick.map(p => p.ll[1].toFixed(5)).join(',')}`);
+  if (!r.ok) throw new Error('elevation ' + r.status);
+  const j = await r.json(); const prof = pick.map((p, i) => [p.x, j.elevation[i]]); store.set(ckey, prof); return prof;
+}
+/* Fetch and cache one day's walking routes + elevation without drawing (used by "Download for offline"). */
+async function prefetchDay(d) {
+  const legs = dayLegs(dayPoints(d));
+  for (const l of legs) { if (!l.walk) continue; const r = await footRoute(l.a.ll, l.b.ll); l.dist = r.dist; l.geo = r.geo; }
+  await elevationProfile(d, legs);
 }
 function drawElevation(prof) {
   const box = document.getElementById('elev'); if (!box || prof.length < 2) return;
@@ -606,6 +617,8 @@ function viewPack() {
     <div class="card"><table>${T.phrases.map(p => `<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td></tr>`).join('')}</table></div>
     <h2 class="section-title">Emergency</h2>
     <div class="card"><table>${T.emergency.map(p => `<tr><td>${esc(p[0])}</td><td><a href="tel:${esc(p[1].replace(/[^+\d]/g, ''))}">${esc(p[1])}</a></td></tr>`).join('')}</table></div>
+    <h2 class="section-title" id="offline">Offline</h2>
+    ${offlineCard()}
     <h2 class="section-title">Settings</h2>
     <div class="card list" style="gap:8px"><b>Who's using this phone?</b><span class="small muted">Shown as "Updated by …" on the other phone.</span>${whoPicker()}</div>
     <div class="card list" style="gap:6px"><b>Sync</b><span class="badge" data-sync-status style="align-self:flex-start;white-space:normal"></span><span class="small muted">Must-buy, packing, luggage tracker and peso rate are shared between both phones. Theme stays per phone.</span><button class="btn" type="button" data-sync-now style="align-self:flex-start">Sync now</button></div>
@@ -615,6 +628,62 @@ function viewPack() {
 
   </div>`;
 }
+
+/* ---------- download for offline ----------
+   Saves every place photo, each day's walking routes + elevation and the latest forecast, and asks the
+   browser to keep them. OpenStreetMap tiles are NOT bulk-downloaded (their usage policy forbids it);
+   map areas you've already viewed stay cached, and pins + routes still draw offline. */
+const offline = { running: false, done: 0, total: 0 };
+async function pool(tasks, n, tick) {
+  let i = 0; const out = [];
+  await Promise.all(Array.from({ length: n }, async () => { while (i < tasks.length) { const k = i++; try { out[k] = await tasks[k](); } catch { out[k] = 'fail'; } tick(); } }));
+  return out;
+}
+async function downloadOffline() {
+  if (offline.running) return;
+  offline.running = true;
+  try { await navigator.storage?.persist?.(); } catch { /* not supported */ }
+  const seen = new Set(), photoTasks = [];
+  DAYS.forEach(d => d.stops.forEach(s => {
+    if (!s.w) return; const key = s.w.join('|'); if (seen.has(key)) return; seen.add(key);
+    photoTasks.push(async () => {
+      for (const t of s.w) {
+        const p = await lookupPhoto(t); if (!p) continue;
+        const r = await fetch(p.src, { mode: 'cors' });               // goes through the service worker → cached
+        if (r.ok) { await r.blob(); return 'photo'; }
+        photoCache[t] = null; store.set(PHOTO_KEY, photoCache);
+      }
+      return 'none';
+    });
+  }));
+  const dayTasks = DAYS.map(d => async () => { await prefetchDay(d); return 'day'; });
+  const wxTask = async () => { live._at = 0; await loadWeather(); return live._at ? 'wx' : 'wx-later'; };
+  const tasks = [...photoTasks, ...dayTasks, wxTask];
+  offline.total = tasks.length; offline.done = 0; renderOffline();
+  const res = await pool(tasks, 4, () => { offline.done++; renderOffline(); });
+  const info = { at: Date.now(), photos: res.filter(r => r === 'photo').length, photoTotal: photoTasks.length,
+    days: res.filter(r => r === 'day').length, failed: res.filter(r => r === 'fail').length, wx: res.includes('wx') };
+  store.set('offline', info); offline.running = false; renderOffline();
+  toast(info.failed ? `Saved — ${info.failed} item${info.failed > 1 ? 's' : ''} missing, try again on Wi-Fi` : 'Trip saved for offline');
+}
+function offlineStatus() {
+  if (offline.running) {
+    const pct = offline.total ? Math.round(offline.done / offline.total * 100) : 0;
+    return `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+      <span class="small">Saving… ${offline.done} of ${offline.total}</span>`;
+  }
+  const info = store.get('offline', null);
+  const swOk = !!navigator.serviceWorker?.controller;
+  return `${info ? `<span class="badge ${info.failed ? 'r' : 'g'}" style="align-self:flex-start;white-space:normal">Saved ${esc(new Date(info.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>
+      <span class="small">${info.photos}/${info.photoTotal} photos · ${info.days}/${DAYS.length} day routes & elevation · weather ${info.wx ? '✓' : 'from ~2 weeks before the trip'}</span>`
+    : '<span class="badge r" style="align-self:flex-start">Not downloaded yet</span>'}
+    <button class="btn dark" type="button" data-offline-go style="align-self:flex-start">${icon('dl')}${info ? 'Update download' : 'Download for offline'}</button>
+    <span class="small muted">About 5–10 MB. Best on Wi-Fi the night before you fly, and again before Day 1 for the latest weather.</span>
+    ${swOk ? '' : '<span class="small" style="color:var(--amber)"><b>Note:</b> full offline mode needs the https://…ts.net link, added to the Home Screen.</span>'}
+    <span class="small muted">Street maps aren't bulk-downloaded (OpenStreetMap doesn't allow it). Offline, the app still shows pins and walking routes. For full offline street maps, install <a href="https://organicmaps.app/" target="_blank" rel="noopener">Organic Maps</a> and download Kyoto, Nara & Osaka.</span>`;
+}
+function renderOffline() { document.querySelectorAll('[data-offline]').forEach(e => { e.innerHTML = offlineStatus(); }); }
+const offlineCard = () => `<div class="card list" style="gap:8px"><b>Download for offline</b><div class="list" style="gap:8px" data-offline>${offlineStatus()}</div></div>`;
 
 /* ---------- sync between phones (server.js /api/state) ----------
    Shared values are flattened to fields; each field carries its own timestamp so two phones can tick
@@ -690,7 +759,7 @@ function syncLabel() {
   if (sync.status === 'offline') return [`Offline${n ? ` — ${n} change${n > 1 ? 's' : ''} waiting` : ''}; will sync when back online`, 'r'];
   if (sync.status === 'starting') return ['Connecting…', ''];
   if (n) return [`Syncing ${n} change${n > 1 ? 's' : ''}…`, ''];
-  return [`Synced with ${T.travellers.filter(t => t !== me()).join(' & ') || 'the other phone'} · ${new Date(sync.last).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, 'g'];
+  return [`Synced with ${me() ? (T.travellers.filter(t => t !== me()).join(' & ') || 'the other phone') : 'the other phone'} · ${new Date(sync.last).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, 'g'];
 }
 function renderSyncStatus() { const [t, c] = syncLabel(); document.querySelectorAll('[data-sync-status]').forEach(e => { e.textContent = t; e.className = 'badge ' + c; }); }
 function lastUpdate(k) {
@@ -735,6 +804,7 @@ document.addEventListener('click', e => {
   const mb = e.target.closest('[data-me]');
   if (mb) { rawSet('me', mb.dataset.me); route(true); toast(`This phone: ${mb.dataset.me}`); return; }
   if (e.target.closest('[data-sync-now]')) { syncNow(); return; }
+  if (e.target.closest('[data-offline-go]')) { downloadOffline(); return; }
   const tb = e.target.closest('[data-theme-btn]');
   if (tb) { store.set('theme', tb.dataset.themeBtn); applyTheme(tb.dataset.themeBtn); return; }
   const c = e.target.closest('[data-city],[data-cui]'); if (!c) return;

@@ -58,6 +58,11 @@ Change it, redeploy, and both phones pick it up on next open.
 - Osaka hotel: update `hotels.osaka` (name, address, `ll` coordinates, phone).
 - Peso rate: editable in the app under **Buy & pack → Settings**.
 
+## Before you fly: Download for offline
+Buy & pack → **Offline** → *Download for offline* saves every place photo, all walking routes and elevation,
+and the latest forecast (about 5–10 MB), and asks the phone to keep them. Street-map tiles are not
+bulk-downloaded (OpenStreetMap policy); use Organic Maps for full offline street maps.
+
 ## What needs internet
 - Place photos (Wikipedia), map tiles (OpenStreetMap), live weather (Open-Meteo, starts ~16 days before the trip).
   Once viewed, photos and tiles are cached for offline use. The itinerary itself works fully offline.

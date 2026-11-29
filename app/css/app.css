@@ -231,3 +231,7 @@ table.budget tfoot td{border-bottom:0}
   background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;transition:opacity .25s,transform .25s;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .who{background:var(--bluesoft);align-self:flex-start}.who button{color:var(--ink)}.who button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+/* offline download */
+.bar{height:10px;border-radius:999px;background:var(--bluesoft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green);transition:width .2s}
