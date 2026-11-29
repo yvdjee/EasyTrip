@@ -12,7 +12,7 @@ window.TRIP = {
   checked: "Fares, hours and prices checked Nov 2026. Confirm anything critical on the day.",
 
   hotels: {
-    kyoto: { n: "Hotel Resol Kyoto Kawaramachi Sanjo", q: "Hotel Resol Kyoto Kawaramachi Sanjo", jp: "ホテルリソル京都 河原町三条", ll: [35.0083, 135.7697],
+    kyoto: { n: "Hotel Resol Kyoto Kawaramachi Sanjo", q: "Hotel Resol Kyoto Kawaramachi Sanjo, 59-1 Daikokucho, Nakagyo Ward, Kyoto 604-8031", jp: "ホテルリソル京都 河原町三条", ll: [35.0081, 135.7694],
       addr: "59-1 Daikoku-cho, Kawaramachi-dori Sanjo-sagaru, Nakagyo-ku, Kyoto", tel: "+81 75-255-9269",
       note: "Check-in 15:00 · check-out 11:00 · 3–5 min walk from Keihan Sanjo Station (Exit 6)" },
     osaka: { n: "Osaka hotel (to confirm)", q: "Namba Station, Osaka", jp: "", ll: [34.6659, 135.5006],
@@ -45,11 +45,11 @@ window.TRIP = {
                   "Ride ≈ 80 min. Stops: Tennoji, Shin-Osaka, then Kyoto.",
                   "Get off at Kyoto, platform 30 (far west end of the station).",
                   "Backup: 20:16 departure, arriving ≈ 21:35."] } },
-      { t: "21:05", go: {"from": "Kyoto Station", "to": "Hotel Resol Kyoto Kawaramachi Sanjo", "mode": "driving"}, k: "taxi", n: "Kyoto Station → hotel", ll: [34.9858, 135.7588], w: ["Kyoto_Station"],
+      { t: "21:05", go: {"from": "Kyoto Station", "to": "Hotel Resol Kyoto Kawaramachi Sanjo, 59-1 Daikokucho, Nakagyo Ward, Kyoto 604-8031", "mode": "driving"}, k: "taxi", n: "Kyoto Station → hotel", ll: [34.9858, 135.7588], w: ["Kyoto_Station"],
         d: "From platform 30 follow 'Karasuma Central Exit'. The taxi rank is right outside, with Kyoto Tower in front of you.",
         tip: "Taxi ≈ 15 min, about ¥2,000. Budget option: city bus 4, 17 or 205 to 'Kawaramachi Sanjo', ¥230, ≈ 25 min.",
         cost: 1000 },
-      { t: "21:30", mode: "driving", k: "hotel", n: "Check in · Hotel Resol Kyoto Kawaramachi Sanjo", hotel: "kyoto", ll: [35.0083, 135.7697] },
+      { t: "21:30", k: "hotel", n: "Check in · Hotel Resol Kyoto Kawaramachi Sanjo", hotel: "kyoto", ll: [35.0081, 135.7694] },
       { t: "22:00", at: "Kawaramachi Sanjo, Kyoto", k: "food", n: "Late dinner near the hotel", ll: [35.0072, 135.7700],
         d: "Everything here is within a 5-minute walk.",
         eat: [
@@ -122,7 +122,7 @@ window.TRIP = {
           { n: "Kagizen Yoshifusa", what: "Kuzukiri (arrowroot noodles in black sugar syrup)", c: [1200, 1800] },
           { n: "Gyukatsu Motomura (Kawaramachi)", what: "Wagyu katsu you finish on a hot stone", c: [1600, 2800], note: "Near the hotel — easy dinner." }
         ] },
-      { t: "19:30", mode: "walking", k: "hotel", n: "Back to the hotel", hotel: "kyoto", ll: [35.0083, 135.7697], leg: "Walk 20 min · 1.4 km" }
+      { t: "19:30", mode: "walking", k: "hotel", n: "Back to the hotel", hotel: "kyoto", ll: [35.0081, 135.7694], leg: "Walk 20 min · 1.4 km" }
     ] },
 
   /* ───────────── DAY 2 ───────────── */
@@ -194,7 +194,7 @@ window.TRIP = {
           { n: "Inoda Coffee Honten", what: "\"Kyoto breakfast\" set — egg sandwich, ham, coffee", c: [1500, 2500], note: "Classic 1940 café, 10 min walk." },
           { n: "Hotel breakfast", what: "Italian-style buffet at the hotel", c: [2000, 2500] }
         ] },
-      { t: "10:30", go: {"from": "Hotel Resol Kyoto Kawaramachi Sanjo", "to": "Kyoto Station", "mode": "driving"}, k: "hotel", n: "Check out (by 11:00) → taxi to Kyoto Station", hotel: "kyoto", ride: "taxi", ll: [35.0083, 135.7697],
+      { t: "10:30", go: {"from": "Hotel Resol Kyoto Kawaramachi Sanjo, 59-1 Daikokucho, Nakagyo Ward, Kyoto 604-8031", "to": "Kyoto Station", "mode": "driving"}, k: "hotel", n: "Check out (by 11:00) → taxi to Kyoto Station", hotel: "kyoto", ride: "taxi", ll: [35.0081, 135.7694],
         d: "With luggage, a taxi (≈ ¥2,000, 15 min) is much easier than the bus.", cost: 1000 },
       { t: "11:15", k: "train", n: "Kintetsu Kyoto → Kintetsu-Nara", ll: [34.9846, 135.7571],
         tr: { line: "Kintetsu Kyoto Line", fromQ: "Kintetsu Kyoto Station", toQ: "Kintetsu-Nara Station", from: "Kyoto (Kintetsu)", to: "Kintetsu-Nara", plat: "Kintetsu · south side", dep: "every ~15 min", arr: "+35–45 min",
