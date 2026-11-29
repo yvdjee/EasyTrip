@@ -26,7 +26,7 @@ services:
     network_mode: service:tailscale        # app is only reachable through the tailnet
     depends_on:
       - tailscale
-    environment:                           # AI keys: set in Portainer > Stack > Environment variables (any or all)
+    environment:                           # optional: AI keys are usually set in the app (Trips → Settings)
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}

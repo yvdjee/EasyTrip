@@ -79,3 +79,5 @@ details.card[open]>summary{margin-bottom:10px}
 .bubble{align-self:flex-end;max-width:88%;background:var(--ink);color:var(--bg);border-radius:16px 16px 4px 16px;padding:10px 14px;line-height:1.45}
 .pick{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px}
 .pick input{width:20px;height:20px;accent-color:#C8452B;flex:none;margin-top:2px}
+.okmsg{background:var(--greensoft);color:var(--green);border-radius:12px;padding:10px 12px;font-size:14px}
+form.prov{cursor:default}

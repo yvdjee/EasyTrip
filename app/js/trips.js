@@ -29,7 +29,7 @@ function toast(t) {
 const prov = id => info.providers.find(p => p.id === id) || { id, name: id, ready: false };
 const provName = src => { const m = /^ai:(\w+)/.exec(src || ''); return m ? prov(m[1]).name : src === 'import' ? 'Imported' : src === 'manual' ? 'Uploaded' : src === 'ai' ? 'Claude' : src; };
 const aiSelect = (name, sel) => `<select name="${name}" aria-label="AI planner" class="aisel">${info.providers.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''} ${p.ready ? '' : 'disabled'}>${esc(p.name)}${p.ready ? '' : ' (no key)'}</option>`).join('')}</select>`;
-const costHint = id => { const p = prov(id); return !p.ready ? `${p.name} needs ${p.keyVar} in Portainer` : p.id === 'deepseek' ? 'About 2–4 min · a few cents · no live web check' : `About 3–8 min · roughly $0.50–$2 of ${p.name} usage`; };
+const costHint = id => { const p = prov(id); return !p.ready ? `${p.name} has no key yet — add it in Settings` : p.id === 'deepseek' ? 'About 2–4 min · a few cents · no live web check' : `About 3–8 min · roughly $0.50–$2 of ${p.name} usage`; };
 const badge = t => {
   const j = t.job || t.latestJob;
   if (live(j)) return `<span class="badge r">Generating ${Math.round((j.progress || 0) * 100)}%</span>`;
@@ -45,12 +45,12 @@ async function viewList() {
   if (trips.some(t => live(t.job))) schedule(viewList, 3000);
   return `
   <header class="hero">
-    <div class="spread"><span class="small" style="color:#C9CDD8">EasyTrip</span><a class="aichip" href="#ai">AI · ${esc(prov(info.defaultAi).name)}</a></div>
+    <div class="spread"><span class="small" style="color:#C9CDD8">EasyTrip</span><a class="aichip" href="#settings">⚙ Settings · AI: ${esc(prov(info.defaultAi).name)}</a></div>
     <h1>Our trips</h1>
     <p class="sub">Say where, when and what you want to see. It plans every day with trains, food, map and budget.</p>
   </header>
   <div class="wrap list">
-    ${info.ai ? '' : `<div class="note">No AI key yet. Add <b>ANTHROPIC_API_KEY</b>, <b>GEMINI_API_KEY</b> or <b>DEEPSEEK_API_KEY</b> to the stack's environment variables in Portainer and redeploy.</div>`}
+    ${info.ai ? '' : `<a class="note" href="#settings" style="text-decoration:none;display:block">No AI key yet. <b>Open Settings</b> and paste a Claude, Gemini or DeepSeek API key to start planning.</a>`}
     <a class="btn dark" href="#new" style="align-self:flex-start">＋ New trip</a>
     ${trips.length ? trips.map(t => `
       <div class="card tripcard">
@@ -64,23 +64,44 @@ async function viewList() {
   </div>`;
 }
 
-/* ---------- 2 · AI planner ---------- */
-function viewAi() {
+/* ---------- 2 · settings: AI planners & keys ---------- */
+function provCard(p) {
+  const src = p.keySource === 'app' ? 'saved here' : p.keySource === 'env' ? 'from an environment variable' : '';
+  return `
+  <form class="card list prov ${p.id === info.defaultAi ? 'on' : ''}" data-prov="${p.id}" autocomplete="off">
+    <div class="spread"><b class="serif" style="font-size:19px">${esc(p.name)}</b><span class="badge ${p.ready ? 'g' : ''}">${p.ready ? 'Key set' : 'No key'}</span></div>
+    <span class="small muted">${p.search ? 'Web research: ' + esc(p.search) : 'No web search'} · ${esc(p.note)}</span>
+    ${p.keyBroken ? '<div class="err">The saved key could not be read (the secret in /data changed). Paste it again.</div>' : ''}
+    ${p.keySet ? `<span class="small">Current key <b style="font-family:ui-monospace,monospace">${esc(p.keyHint)}</b> · ${esc(src)}</span>` : ''}
+    <label class="f">${p.keySet ? 'Replace key' : 'API key'}<input type="password" name="key" placeholder="${p.keySet ? 'Paste a new key to replace it' : 'Paste your API key'}" autocomplete="new-password" spellcheck="false"></label>
+    <label class="f">Model <span class="hint">leave empty for ${esc(p.defaultModel)}</span><input name="model" value="${esc(p.model === p.defaultModel ? '' : p.model)}" placeholder="${esc(p.defaultModel)}" spellcheck="false"></label>
+    <div data-msg></div>
+    <div class="actions">
+      <button class="btn dark" type="submit">Save</button>
+      <button class="btn" type="button" data-test="${p.id}">Test key</button>
+      ${p.keySource === 'app' ? `<button class="btn danger" type="button" data-clear-key="${p.id}">Remove key</button>` : ''}
+    </div>
+    <div class="spread small">
+      ${p.id === info.defaultAi ? '<span class="badge g">Default planner</span>' : `<button class="linkbtn" type="button" data-default-ai="${p.id}" ${p.ready ? '' : 'disabled'}>Make default</button>`}
+      <a href="${esc(p.keyUrl)}" target="_blank" rel="noopener">Get a ${esc(p.name)} key ↗</a>
+    </div>
+  </form>`;
+}
+function viewSettings() {
   return `
   <div class="wrap list">
-    <a class="back" href="javascript:history.back()">← Back</a>
-    <h1 class="pg">AI planner</h1>
-    <span class="small muted">Default for new trips and changes (you can still switch per change). Keys live in Portainer's environment variables, never in the repo.</span>
-    ${info.providers.map(p => `
-      <button type="button" class="card prov ${p.id === info.defaultAi ? 'on' : ''}" data-default-ai="${p.id}" ${p.ready ? '' : 'aria-disabled="true"'}>
-        <span class="spread"><b class="serif" style="font-size:17px">${esc(p.name)}</b><span class="badge ${p.ready ? 'g' : ''}">${p.ready ? 'Key set' : 'No key'}</span></span>
-        <span class="small muted">${esc(p.model)} · ${p.search ? esc(p.search) : 'no web search'}</span>
-        <span class="small">${esc(p.note)}</span>
-        ${p.ready ? '' : `<span class="small muted">Add <b>${esc(p.keyVar)}</b> to enable.</span>`}
-      </button>`).join('')}
+    <a class="back" href="#">← All trips</a>
+    <h1 class="pg">Settings</h1>
+    <h2 class="section-title">AI planners</h2>
+    <span class="small muted">Add a key for any planner you want to use. The default is used for new trips; you can still switch per change.</span>
+    ${info.providers.map(provCard).join('')}
+    <div class="card list small" style="gap:6px">
+      <b>About your keys</b>
+      <span class="muted">Keys are stored encrypted on the NAS (in the app's /data volume) and are never shown again or sent to the phone — only the last 4 characters. Anyone on your tailnet can use the planners, so keep the app private. A key saved here wins over an environment variable.</span>
+    </div>
   </div>`;
 }
-
+const refreshInfo = async () => { info = await api('settings'); };
 /* ---------- 3 · new / edit trip ---------- */
 function newDraft(t) {
   const i = t?.inputs || {};
@@ -331,7 +352,7 @@ async function route(keep) {
   try {
     if (!/^trip-/.test(h)) sheet = null;
     if (h === 'new') { if (!draft || draft.id) draft = newDraft(null); $view.innerHTML = viewForm(); }
-    else if (h === 'ai') $view.innerHTML = viewAi();
+    else if (h === 'ai' || h === 'settings') { await refreshInfo(); $view.innerHTML = viewSettings(); }
     else if ((m = /^edit-(\d+)$/.exec(h))) { const t = await api('trips/' + m[1]); draft = newDraft(t); $view.innerHTML = viewForm(); }
     else if ((m = /^preview-(\d+)$/.exec(h))) { if (!cur || cur.id !== +m[1]) cur = await api('trips/' + m[1]); $view.innerHTML = viewPreview(); }
     else if ((m = /^trip-(\d+)$/.exec(h))) { if (!keep) sheet = null; $view.innerHTML = await viewTrip(m[1]); }
@@ -388,7 +409,12 @@ document.addEventListener('click', async e => {
   const t = cur;
   try {
     if (b.matches('[data-sheet-close-bg]') && e.target !== b) return;
-    if (b.matches('[data-default-ai]')) { const id = b.dataset.defaultAi; if (!prov(id).ready) { toast(`Add ${prov(id).keyVar} in Portainer first`); return; } info = await api('settings', { method: 'PUT', body: { defaultAi: id } }); if (draft) draft.ai = id; toast(prov(id).name + ' is the default'); $view.innerHTML = viewAi(); return; }
+    if (b.matches('[data-default-ai]')) { const id = b.dataset.defaultAi; info = await api('settings', { method: 'PUT', body: { defaultAi: id } }); if (draft) draft.ai = id; toast(prov(id).name + ' is the default'); $view.innerHTML = viewSettings(); return; }
+    if (b.matches('[data-test]')) { const f = b.closest('form'); const msg = f.querySelector('[data-msg]'); b.disabled = true; msg.innerHTML = '<span class="small muted">Checking…</span>';
+      const r = await api('settings/test', { method: 'POST', body: { id: b.dataset.test, key: f.elements.key.value } }); b.disabled = false;
+      msg.innerHTML = `<div class="${r.ok ? 'okmsg' : 'err'}">${esc(r.message)}</div>`; return; }
+    if (b.matches('[data-clear-key]')) { const id = b.dataset.clearKey; if (!confirm(`Remove the saved ${prov(id).name} key?`)) return;
+      info = await api('settings', { method: 'PUT', body: { providers: { [id]: { clearKey: true } } } }); toast('Key removed'); $view.innerHTML = viewSettings(); return; }
     if (b.matches('[data-mv-add]')) { const i = document.getElementById('mvnew'); const v = i.value.trim(); if (!v) return; if (!draft.must.includes(v)) draft.must.push(v); i.value = ''; renderMust(); i.focus(); if (cur) saveMust(); return; }
     if (b.matches('[data-mv-del]')) { draft.must.splice(+b.dataset.mvDel, 1); renderMust(); if (cur) saveMust(); return; }
     if (b.matches('[data-sugg]')) { suggestFor(+b.dataset.sugg); return; }
@@ -424,7 +450,18 @@ document.addEventListener('click', async e => {
 });
 function hotelsFromSheetAll() { return [...document.querySelectorAll('.sheet .hrow')].map((r, k) => Object.assign({ key: sheet.list[k]?.key }, Object.fromEntries([...r.querySelectorAll('[data-hf]')].map(i => [i.dataset.hf, i.value.trim()])))); }
 function askFor(text) { pending = { kind: 'days', text, days: guessDays(text, cur), ai: info.defaultAi }; location.hash = 'preview-' + cur.id; }
-document.addEventListener('submit', e => { if (e.target.matches('[data-askform]')) { e.preventDefault(); const q = e.target.elements.q.value.trim(); if (q) askFor(q); } else e.preventDefault(); });
+document.addEventListener('submit', async e => {
+  if (e.target.matches('[data-prov]')) {
+    e.preventDefault(); const f = e.target; const id = f.dataset.prov; const k = f.elements.key.value.trim(); const msg = f.querySelector('[data-msg]');
+    try {
+      info = await api('settings', { method: 'PUT', body: { providers: { [id]: Object.assign({ model: f.elements.model.value.trim() }, k ? { key: k } : {}) } } });
+      if (k && !info.providers.some(p => p.id === info.defaultAi && p.ready)) info = await api('settings', { method: 'PUT', body: { defaultAi: id } });
+      $view.innerHTML = viewSettings(); toast(k ? `${prov(id).name} key saved` : 'Saved');
+      if (k) { const r = await api('settings/test', { method: 'POST', body: { id } }); const m = document.querySelector(`[data-prov="${id}"] [data-msg]`); if (m) m.innerHTML = `<div class="${r.ok ? 'okmsg' : 'err'}">${esc(r.message)}</div>`; }
+    } catch (err) { msg.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+    return;
+  }
+  if (e.target.matches('[data-askform]')) { e.preventDefault(); const q = e.target.elements.q.value.trim(); if (q) askFor(q); } else e.preventDefault(); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mvnew') { e.preventDefault(); document.querySelector('[data-mv-add]')?.click(); } });
 document.addEventListener('change', async e => {
   if (e.target.matches('[data-pick]')) { const i = +e.target.dataset.pick; pending.days = e.target.checked ? [...new Set(pending.days.concat([i]))].sort((a, b) => a - b) : pending.days.filter(x => x !== i); const btn = document.querySelector('[data-apply]'); if (btn) btn.textContent = `Re-plan ${pending.days.length || 'selected'} day${pending.days.length === 1 ? '' : 's'}`; return; }

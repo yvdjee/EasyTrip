@@ -11,18 +11,23 @@ must-buys, phrase cards and a map — the same phone app we built for the Kansai
 - **Storage**: SQLite (`/data/easytrip.db`) via Node's built-in `node:sqlite`. No npm dependencies.
 
 ## AI planners
-Set one or more keys as **environment variables** (Portainer → stack → Environment variables). Never commit them.
+Open **Trips → ⚙ Settings**, paste an API key for any planner you want, and press **Save** (it tests the key).
+Pick the default there; you can still switch per trip or per change. Every version records which AI made it.
 
-| Planner | Key | Default model (override) | Web research |
+| Planner | Get a key | Default model | Web research |
 |---|---|---|---|
-| Claude | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` (`CLAUDE_MODEL`) | Yes — web search while planning |
-| Gemini | `GEMINI_API_KEY` | `gemini-3.8-flash` (`GEMINI_MODEL`) | Yes — Grounding with Google Search |
-| DeepSeek | `DEEPSEEK_API_KEY` | `deepseek-v4-flash` (`DEEPSEEK_MODEL`) | No — plans from its own knowledge |
+| Claude | console.anthropic.com | `claude-sonnet-5-5` | Yes — web search while planning |
+| Gemini | aistudio.google.com/apikey | `gemini-3.8-flash` | Yes — Grounding with Google Search |
+| DeepSeek | platform.deepseek.com | `deepseek-v4-flash` | No — plans from its own knowledge |
 
-Pick the default under **Trips → AI · …**; you can switch per trip or per change. Every version records
-which AI made it. A full 6–7 day trip is roughly $0.50–$2 with Claude or Gemini, a few cents with DeepSeek
-(cost estimates use `*_PRICE_IN` / `*_PRICE_OUT` env values, per million tokens). Generation runs on the
-server, so you can close the page; a restart mid-run marks the run failed so you can start it again.
+- Keys are stored **encrypted** in `/data/easytrip.db` (AES-256-GCM; the secret is `/data/.secret`, or set
+  `EASYTRIP_SECRET`). They are never sent back to the browser — Settings only shows the last 4 characters.
+  Anyone on your tailnet can *use* them, so keep the app private (Funnel off).
+- Environment variables still work as a fallback (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`,
+  and `CLAUDE_MODEL` / `GEMINI_MODEL` / `DEEPSEEK_MODEL`); a key saved in Settings wins.
+- A full 6–7 day trip is roughly $0.50–$2 with Claude or Gemini, a few cents with DeepSeek (estimates use
+  `*_PRICE_IN` / `*_PRICE_OUT` env values, per million tokens). Generation runs on the server, so you can
+  close the page; a restart mid-run marks the run failed so you can start it again.
 
 ### Test without keys
 `node test/mock-ai.js 9099` then start the server with `ANTHROPIC_BASE_URL`, `GEMINI_BASE_URL` and
@@ -62,8 +67,8 @@ reachable only by devices signed in to your tailnet.
 3. **Portainer** (on the NAS): Stacks → Add stack → **Repository**
    - Repository URL: `https://github.com/yvdjee/EasyTrip`, reference `refs/heads/main`
    - Compose path: `docker-compose.tailscale.yml`
-   - **Environment variables** → add `TS_AUTHKEY` = your key, plus any AI keys (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`,
-     `DEEPSEEK_API_KEY`). Do **not** commit a `.env`: this repo is public.
+   - **Environment variables** → add `TS_AUTHKEY` = your key. AI keys go in the app (Trips → Settings).
+     Do **not** commit a `.env`: this repo is public.
    - Deploy. Optional: turn on automatic updates (polling) to redeploy when `main` changes.
 
    Or from SSH: `cp .env.example .env` (add the key), then

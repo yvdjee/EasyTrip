@@ -3,7 +3,8 @@
 
    API (JSON):
      GET    /api/info                         → { ai, defaultAi, providers }
-     PUT    /api/settings                     → { defaultAi }
+     GET|PUT /api/settings                    → default AI, keys (write-only), models
+     POST   /api/settings/test                → check an API key
      POST   /api/suggest                      → nearby places for one must-visit
      GET    /api/trips                        → list
      POST   /api/trips                        → create { title, destination, start, end, travellers, inputs, hotels, generate }
@@ -25,6 +26,7 @@ const zlib = require('zlib');
 const DB = require('./lib/db');
 const { seed } = require('./lib/seed');
 const { Generator } = require('./lib/generator');
+const AI = require('./lib/ai');
 
 const PORT = Number(process.env.PORT) || 80;
 const ROOT = path.join(__dirname, 'app');
@@ -38,6 +40,7 @@ const MAX_BODY = 2 * 1024 * 1024;
 const db = DB.open(DATA_DIR);
 db.failStaleJobs();
 seed(db, { appDir: ROOT, dataDir: DATA_DIR });
+AI.cfg.init(db, DATA_DIR);
 const gen = new Generator({ db });
 
 /* ---------- http helpers ---------- */
@@ -162,7 +165,25 @@ async function api(req, res, p, url) {
   const m = req.method;
   const seg = p.split('/').filter(Boolean).slice(1);   // after "api"
   if (seg[0] === 'info' && m === 'GET') return json(req, res, 200, gen.info());
-  if (seg[0] === 'settings' && m === 'PUT') { const b = await readBody(req); try { if (b.defaultAi) gen.setDefault(String(b.defaultAi)); } catch (e) { bad(e.message); } return json(req, res, 200, gen.info()); }
+  if (seg[0] === 'settings' && !seg[1] && m === 'GET') return json(req, res, 200, gen.info());
+  if (seg[0] === 'settings' && !seg[1] && m === 'PUT') {
+    const b = await readBody(req);
+    for (const [id, v] of Object.entries(b.providers && typeof b.providers === 'object' ? b.providers : {})) {
+      const p = AI.byId(id); if (!p || !v || typeof v !== 'object') bad('Unknown AI: ' + id);
+      if (v.key != null && (typeof v.key !== 'string' || v.key.length > 400 || /\s/.test(v.key.trim()))) bad(`${p.name}: that doesn't look like an API key`);
+      if (v.model != null && (typeof v.model !== 'string' || !/^[\w.:/-]{0,80}$/.test(v.model.trim()))) bad(`${p.name}: invalid model name`);
+      AI.cfg.save(p, { key: v.key, clearKey: !!v.clearKey, model: v.model });
+    }
+    try { if (b.defaultAi) gen.setDefault(String(b.defaultAi)); } catch (e) { bad(e.message); }
+    return json(req, res, 200, gen.info());
+  }
+  if (seg[0] === 'settings' && seg[1] === 'test' && m === 'POST') {
+    const b = await readBody(req); const p = AI.byId(String(b.id || '')); if (!p) bad('Unknown AI');
+    const k = typeof b.key === 'string' && b.key.trim() ? b.key.trim() : AI.cfg.key(p);
+    if (!k) return json(req, res, 200, { ok: false, message: 'No key to test yet.' });
+    try { await p.test(k); return json(req, res, 200, { ok: true, message: `${p.name} accepted the key.` }); }
+    catch (e) { return json(req, res, 200, { ok: false, message: e.message.replace(k, '…') }); }
+  }
   if (seg[0] === 'suggest' && m === 'POST') {
     const b = await readBody(req);
     const place = str(b.place, 120); if (!place) bad('Which place?');

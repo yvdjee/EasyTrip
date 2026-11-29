@@ -48,6 +48,11 @@ const server = http.createServer((req, res) => {
     const send = (ev, d) => res.write((ev ? `event: ${ev}\n` : '') + `data: ${JSON.stringify(d)}\n\n`);
     await sleep(DELAY);
     if (req.url === '/calls') { res.end(JSON.stringify(calls)); return; }
+    if (req.method === 'GET' && /^\/(v1\/models|v1beta\/models|models)/.test(req.url)) {   // key checks
+      const k = req.headers['x-api-key'] || req.headers['x-goog-api-key'] || (req.headers.authorization || '').replace('Bearer ', '');
+      if (k.startsWith('bad')) { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":{"message":"invalid key"}}'); return; }
+      res.end('{"data":[]}'); return;
+    }
     if (req.url.startsWith('/v1/messages')) {        // Anthropic
       if (req.headers['x-api-key'] === 'bad') { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":{"message":"invalid x-api-key"}}'); return; }
       const tool = j.tools.filter(t => !t.type).pop().name; const prompt = j.messages[0].content;
