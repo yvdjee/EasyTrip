@@ -20,6 +20,28 @@ docker compose up -d --build
 Behind Nginx Proxy Manager instead: run `docker compose up -d` and point a proxy host at `http://<vm-ip>:8085`
 with SSL (Let's Encrypt) on.
 
+## Private deploy on a NAS with Tailscale (recommended)
+Offline mode, "Where am I" (GPS) and Add-to-Home-Screen need **HTTPS**. A plain
+`http://100.x.x.x:8085` tailnet address will load the app, but those features stay off.
+This setup gives you `https://kansai-trip.<your-tailnet>.ts.net` with a real certificate,
+reachable only by devices signed in to your tailnet.
+
+1. Tailscale admin console → **DNS**: turn on **MagicDNS** and **HTTPS Certificates**.
+2. **Settings → Keys** → generate an auth key (reusable off, pre-approved on).
+3. On the NAS (e.g. UGREEN DXP2800, via SSH or the Docker app's compose project):
+   ```bash
+   git clone -b main https://github.com/yvdjee/EasyTrip.git && cd EasyTrip
+   cp .env.example .env        # paste the auth key into .env
+   docker compose -f docker-compose.tailscale.yml up -d --build
+   ```
+4. Install Tailscale on both phones, sign in to the same tailnet, open
+   `https://kansai-trip.<your-tailnet>.ts.net`, then Share → **Add to Home Screen**.
+
+Keep Tailscale switched on in Japan. Photos, maps and weather load over the phone's
+normal internet, and the app keeps working offline after the first visit.
+
+Update after changes: `git pull && docker compose -f docker-compose.tailscale.yml up -d --build`.
+
 ## Edit the itinerary
 Everything lives in `app/js/data.js` (times, trains, food, budgets, hotels).
 Change it, redeploy, and both phones pick it up on next open.
