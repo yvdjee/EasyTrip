@@ -96,33 +96,41 @@ async function loadWeather() {
 }
 const wxFor = d => live[d.date] ? Object.assign({ live: true }, live[d.date]) : Object.assign({ live: false }, d.wx);
 
-/* ---------- photos (Wikipedia) ---------- */
-const photoCache = store.get('photos', {});
-async function photoUrl(titles) {
-  for (const t of titles) {
-    if (photoCache[t] !== undefined) { if (photoCache[t]) return photoCache[t]; continue; }
-    try {
-      const r = await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t));
-      if (!r.ok) { photoCache[t] = null; continue; }
-      const j = await r.json();
-      const src = j.thumbnail?.source?.replace(/\/\d+px-/, '/800px-') || j.originalimage?.source || null;
-      photoCache[t] = src ? { src, page: j.content_urls?.mobile?.page || '' } : null;
-      store.set('photos', photoCache);
-      if (photoCache[t]) return photoCache[t];
-    } catch { return null; }
-  }
-  return null;
+/* ---------- photos (Wikipedia) ----------
+   Wikimedia only serves thumbnails at standard widths (…500, 960, 1280…) since 2025-26, so we ask the
+   MediaWiki API for a 960px thumbnail (it rounds to an allowed size) instead of building URLs ourselves. */
+const PHOTO_KEY = 'photos-v2';
+try { localStorage.removeItem('kt:photos'); } catch { /* old cache held blocked 800px URLs */ }
+const photoCache = store.get(PHOTO_KEY, {});
+async function lookupPhoto(title) {
+  if (photoCache[title] !== undefined) return photoCache[title];
+  const u = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1'
+    + '&prop=pageimages|info&piprop=thumbnail&pithumbsize=960&inprop=url&titles=' + encodeURIComponent(title);
+  const r = await fetch(u); if (!r.ok) throw new Error('photo lookup');
+  const pg = (await r.json()).query?.pages?.[0];
+  const res = pg?.thumbnail?.source ? { src: pg.thumbnail.source, page: pg.canonicalurl || '' } : null;
+  photoCache[title] = res; store.set(PHOTO_KEY, photoCache); return res;
 }
+const loadImg = (src, alt) => new Promise((ok, bad) => {
+  const img = new Image(); img.alt = alt; img.decoding = 'async'; img.crossOrigin = 'anonymous';  // CORS so the offline cache can tell good from bad
+  img.onload = () => ok(img); img.onerror = () => bad(new Error('img')); img.src = src;
+});
 const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return; io.unobserve(e.target); fillPhoto(e.target);
 }), { rootMargin: '300px' }) : null;
+/* Try each Wikipedia title in turn; keep the placeholder if none loads. Credit only shows with a real photo. */
 async function fillPhoto(el) {
-  const p = await photoUrl(JSON.parse(el.dataset.w));
-  if (!p) return;
-  const img = new Image(); img.alt = el.dataset.alt; img.loading = 'lazy'; img.decoding = 'async';
-  img.onload = () => { img.classList.add('ok'); el.querySelector('.ph')?.remove(); };
-  img.src = p.src; el.prepend(img);
-  if (p.page) { const a = document.createElement('a'); a.className = 'credit'; a.href = p.page; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Photo · Wikipedia'; el.append(a); }
+  for (const t of JSON.parse(el.dataset.w)) {
+    let p; try { p = await lookupPhoto(t); } catch { return; }          // offline / blocked: keep placeholder
+    if (!p) continue;
+    try {
+      const img = await loadImg(p.src, el.dataset.alt);
+      if (!el.isConnected) return;
+      img.classList.add('ok'); el.querySelector('.ph')?.remove(); el.prepend(img);
+      if (p.page) { const a = document.createElement('a'); a.className = 'credit'; a.href = p.page; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Photo · Wikipedia'; el.append(a); }
+      return;
+    } catch { photoCache[t] = null; store.set(PHOTO_KEY, photoCache); }   // image refused: try next title
+  }
 }
 function wirePhotos() { document.querySelectorAll('.photo[data-w]').forEach(el => io ? io.observe(el) : fillPhoto(el)); }
 

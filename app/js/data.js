@@ -96,7 +96,7 @@ window.TRIP = {
         d: "The famous wooden stage over the hillside. Walk the loop past the Otowa waterfall.",
         climb: "↑ 60 m uphill from Gojo · walk 1.6 km",
         tip: "Drink from just ONE of the three Otowa streams — choosing all three is considered greedy." },
-      { t: "12:30", q: "Sannenzaka, Kyoto", mode: "walking", k: "place", n: "Sannenzaka & Ninenzaka", jp: "三年坂・二年坂", w: ["Sannenzaka"], ll: [34.9965, 135.7813],
+      { t: "12:30", q: "Sannenzaka, Kyoto", mode: "walking", k: "place", n: "Sannenzaka & Ninenzaka", jp: "三年坂・二年坂", w: ["Sannenzaka", "Ninenzaka", "Higashiyama-ku,_Kyoto"], ll: [34.9965, 135.7813],
         h: "Shops ≈ 9:00–17:30", dur: "1.5 h", leg: "Walk 10 min · 650 m · downhill",
         d: "Stone-paved slopes lined with old wooden shops. Your list: Fujinami, Donguri Kyowakoku (Ghibli), Honke Nishio Yatsuhashi.",
         tip: "Don't trip on Sannenzaka — legend says it brings 3 years of bad luck. Stalls hand out free yatsuhashi samples.",
