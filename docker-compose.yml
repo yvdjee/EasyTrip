@@ -1,0 +1,7 @@
+services:
+  kansai-trip:
+    build: .
+    container_name: kansai-trip
+    restart: unless-stopped
+    ports:
+      - "8085:80"
