@@ -3,10 +3,14 @@ services:
     build: .
     container_name: kansai-trip
     restart: unless-stopped
-    ports:
-      - "8085:8080"
     volumes:
       - trip-data:/data        # shared checklists & luggage tracker
+    networks:
+      - proxy
 
 volumes:
   trip-data:
+
+networks:
+  proxy:
+    external: true
