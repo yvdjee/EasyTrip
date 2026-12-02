@@ -171,11 +171,17 @@ async function api(req, res, p, url) {
     for (const [id, v] of Object.entries(b.providers && typeof b.providers === 'object' ? b.providers : {})) {
       const p = AI.byId(id); if (!p || !v || typeof v !== 'object') bad('Unknown AI: ' + id);
       if (v.key != null && (typeof v.key !== 'string' || v.key.length > 400 || /\s/.test(v.key.trim()))) bad(`${p.name}: that doesn't look like an API key`);
-      if (v.model != null && (typeof v.model !== 'string' || !/^[\w.:/-]{0,80}$/.test(v.model.trim()))) bad(`${p.name}: invalid model name`);
-      AI.cfg.save(p, { key: v.key, clearKey: !!v.clearKey, model: v.model });
+      for (const f of ['model', 'smallModel']) if (v[f] != null && (typeof v[f] !== 'string' || !/^[\w.:/-]{0,80}$/.test(v[f].trim()))) bad(`${p.name}: invalid model name`);
+      if (v.depth != null && !AI.cfg.DEPTHS.includes(v.depth)) bad('Unknown research depth');
+      AI.cfg.save(p, { key: v.key, clearKey: !!v.clearKey, model: v.model, smallModel: v.smallModel, depth: v.depth, rpm: v.rpm });
     }
     try { if (b.defaultAi) gen.setDefault(String(b.defaultAi)); } catch (e) { bad(e.message); }
     return json(req, res, 200, gen.info());
+  }
+  if (seg[0] === 'settings' && seg[1] === 'models' && m === 'GET') {
+    const p = AI.byId(url.searchParams.get('id') || ''); if (!p) bad('Unknown AI');
+    try { return json(req, res, 200, { models: await AI.models(p) }); }
+    catch (e) { return json(req, res, 200, { models: [], error: e.message }); }
   }
   if (seg[0] === 'settings' && seg[1] === 'test' && m === 'POST') {
     const b = await readBody(req); const p = AI.byId(String(b.id || '')); if (!p) bad('Unknown AI');

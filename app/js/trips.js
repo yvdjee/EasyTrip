@@ -29,7 +29,10 @@ function toast(t) {
 const prov = id => info.providers.find(p => p.id === id) || { id, name: id, ready: false };
 const provName = src => { const m = /^ai:(\w+)/.exec(src || ''); return m ? prov(m[1]).name : src === 'import' ? 'Imported' : src === 'manual' ? 'Uploaded' : src === 'ai' ? 'Claude' : src; };
 const aiSelect = (name, sel) => `<select name="${name}" aria-label="AI planner" class="aisel">${info.providers.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''} ${p.ready ? '' : 'disabled'}>${esc(p.name)}${p.ready ? '' : ' (no key)'}</option>`).join('')}</select>`;
-const costHint = id => { const p = prov(id); return !p.ready ? `${p.name} has no key yet — add it in Settings` : p.id === 'deepseek' ? 'About 2–4 min · a few cents · no live web check' : `About 3–8 min · roughly $0.50–$2 of ${p.name} usage`; };
+const costHint = id => { const p = prov(id); if (!p.ready) return `${p.name} has no key yet — add it in Settings`;
+  const n = draft && draft.start && draft.end ? Math.max(1, nDays(draft.start, draft.end)) : 7; const e = p.estimate;
+  const c = e ? e.fixed + e.perDay * n : null; const v = c == null ? '' : c < 0.01 ? 'under $0.01' : '≈ $' + (c < 1 ? c.toFixed(2) : c.toFixed(1));
+  return `${v ? v + ' for ' + n + ' days' : ''} · ${p.model}${p.search ? ' · ' + p.depth + ' research' : ' · no web check'} · rough estimate`; };
 const badge = t => {
   const j = t.job || t.latestJob;
   if (live(j)) return `<span class="badge r">Generating ${Math.round((j.progress || 0) * 100)}%</span>`;
@@ -65,8 +68,24 @@ async function viewList() {
 }
 
 /* ---------- 2 · settings: AI planners & keys ---------- */
+const DEPTH_TXT = { off: 'No web search. Cheapest — check opening hours yourself.', light: 'Researches once for the whole trip and reuses it for every day. Best value.',
+  normal: 'A few extra searches per day for fresher details.', deep: 'Searches a lot on every day. Most up to date, uses the most tokens.' };
+const usd = n => n < 0.01 ? 'under $0.01' : '≈ $' + (n < 1 ? n.toFixed(2) : n.toFixed(1));
+const fmtPrice = pr => pr ? ` · $${pr.in}/$${pr.out}` : '';
+const modelCache = {};
+function modelOptions(p, field) {
+  const cur = field === 'model' ? p.model : p.smallModel;
+  const list = (modelCache[p.id] && modelCache[p.id].models) || [];
+  const rec = p.recommend || {};
+  const opts = (field === 'smallModel' ? [`<option value="" ${cur === p.model ? 'selected' : ''}>Same as main model</option>`] : [])
+    .concat(list.some(m => m.id === cur) || (field === 'smallModel' && cur === p.model) ? [] : [`<option value="${esc(cur)}" selected>${esc(cur)}</option>`])
+    .concat(list.map(m => `<option value="${esc(m.id)}" ${m.id === cur && !(field === 'smallModel' && cur === p.model) ? 'selected' : ''}>${esc(m.name)}${m.id === rec[field] ? ' (recommended)' : ''}${esc(fmtPrice(m.price))}</option>`));
+  return opts.join('') + '<option value="__custom">Other (type a model id)…</option>';
+}
 function provCard(p) {
   const src = p.keySource === 'app' ? 'saved here' : p.keySource === 'env' ? 'from an environment variable' : '';
+  const mc = modelCache[p.id];
+  const est7 = p.estimate ? p.estimate.fixed + p.estimate.perDay * 7 : null;
   return `
   <form class="card list prov ${p.id === info.defaultAi ? 'on' : ''}" data-prov="${p.id}" autocomplete="off">
     <div class="spread"><b class="serif" style="font-size:19px">${esc(p.name)}</b><span class="badge ${p.ready ? 'g' : ''}">${p.ready ? 'Key set' : 'No key'}</span></div>
@@ -74,7 +93,23 @@ function provCard(p) {
     ${p.keyBroken ? '<div class="err">The saved key could not be read (the secret in /data changed). Paste it again.</div>' : ''}
     ${p.keySet ? `<span class="small">Current key <b style="font-family:ui-monospace,monospace">${esc(p.keyHint)}</b> · ${esc(src)}</span>` : ''}
     <label class="f">${p.keySet ? 'Replace key' : 'API key'}<input type="password" name="key" placeholder="${p.keySet ? 'Paste a new key to replace it' : 'Paste your API key'}" autocomplete="new-password" spellcheck="false"></label>
-    <label class="f">Model <span class="hint">leave empty for ${esc(p.defaultModel)}</span><input name="model" value="${esc(p.model === p.defaultModel ? '' : p.model)}" placeholder="${esc(p.defaultModel)}" spellcheck="false"></label>
+    ${p.ready ? `
+    <label class="f">Model <span class="hint">plans the outline and every day${mc && mc.loading ? ' · loading models…' : mc && mc.error ? ' · could not list models' : ''}</span>
+      <select name="model">${modelOptions(p, 'model')}</select></label>
+    <input name="modelCustom" placeholder="model id, e.g. ${esc(p.defaultModel)}" hidden spellcheck="false">
+    <label class="f">Model for small steps <span class="hint">hotel lookup, packing list, nearby suggestions</span>
+      <select name="smallModel">${modelOptions(p, 'smallModel')}</select></label>
+    <input name="smallModelCustom" placeholder="model id" hidden spellcheck="false">
+    ${p.search ? `<div class="list" style="gap:6px"><span class="f" style="margin:0">Research depth</span>
+      <div class="seg four">${['off', 'light', 'normal', 'deep'].map(d => `<button type="button" class="${p.depth === d ? 'on' : ''}" data-depth="${d}">${d}</button>`).join('')}</div>
+      <input type="hidden" name="depth" value="${esc(p.depth)}"><span class="small muted" data-depth-txt>${esc(DEPTH_TXT[p.depth])}</span></div>` : ''}
+    <label class="f">Max requests per minute <span class="hint">0 = no limit. Set this for free-tier keys.</span><input type="number" name="rpm" min="0" max="1000" inputmode="numeric" value="${p.rpm || 0}"></label>
+    ${est7 != null ? `<span class="small"><b>${usd(est7)}</b> <span class="muted">for a 7-day trip with these settings (rough estimate)</span></span>` : ''}
+    <div class="actions" style="gap:6px">
+      ${p.recommend ? `<button class="btn sm" type="button" data-recommend="${p.id}">Use cheapest good setup</button>` : ''}
+      ${p.recommend && p.recommend.freeTier ? `<button class="btn sm" type="button" data-freetier="${p.id}">Free-tier key</button>` : ''}
+    </div>
+    ${p.recommend && p.recommend.freeTier ? `<span class="small muted">${esc(p.recommend.freeTier.hint)}</span>` : ''}` : ''}
     <div data-msg></div>
     <div class="actions">
       <button class="btn dark" type="submit">Save</button>
@@ -87,6 +122,24 @@ function provCard(p) {
     </div>
   </form>`;
 }
+async function loadModels() {
+  for (const p of info.providers.filter(x => x.ready)) {
+    if (modelCache[p.id] && modelCache[p.id].models) continue;
+    modelCache[p.id] = { loading: true };
+    api('settings/models?id=' + p.id).then(r => { modelCache[p.id] = { models: r.models, error: r.error }; })
+      .catch(e => { modelCache[p.id] = { models: [], error: e.message }; })
+      .finally(() => { const f = document.querySelector(`[data-prov="${p.id}"]`); if (f && !f.contains(document.activeElement)) f.outerHTML = provCard(prov(p.id)); });
+  }
+}
+function readProv(f) {
+  const pick = n => { const v = f.elements[n]?.value; return v === '__custom' ? (f.elements[n + 'Custom']?.value || '').trim() : v; };
+  const o = {};
+  if (f.elements.model) { o.model = pick('model'); o.smallModel = pick('smallModel') || ''; o.rpm = Number(f.elements.rpm.value) || 0; }
+  if (f.elements.depth) o.depth = f.elements.depth.value;
+  const k = f.elements.key.value.trim(); if (k) o.key = k;
+  if (o.model && o.model === prov(f.dataset.prov).defaultModel) o.model = '';
+  return o;
+}
 function viewSettings() {
   return `
   <div class="wrap list">
@@ -95,6 +148,10 @@ function viewSettings() {
     <h2 class="section-title">AI planners</h2>
     <span class="small muted">Add a key for any planner you want to use. The default is used for new trips; you can still switch per change.</span>
     ${info.providers.map(provCard).join('')}
+    <div class="card list small" style="gap:6px">
+      <b>Saving tokens</b>
+      <span class="muted">Most of the cost is web-search results being read back on every step. “Light” research looks things up once for the whole trip and reuses it per day. A mid-size model (e.g. Sonnet or Flash) is plenty for planning; a small one (e.g. Haiku or Flash-Lite) is fine for the small steps. Changing one hotel or one day only re-plans those days.</span>
+    </div>
     <div class="card list small" style="gap:6px">
       <b>About your keys</b>
       <span class="muted">Keys are stored encrypted on the NAS (in the app's /data volume) and are never shown again or sent to the phone — only the last 4 characters. Anyone on your tailnet can use the planners, so keep the app private. A key saved here wins over an environment variable.</span>
@@ -352,7 +409,7 @@ async function route(keep) {
   try {
     if (!/^trip-/.test(h)) sheet = null;
     if (h === 'new') { if (!draft || draft.id) draft = newDraft(null); $view.innerHTML = viewForm(); }
-    else if (h === 'ai' || h === 'settings') { await refreshInfo(); $view.innerHTML = viewSettings(); }
+    else if (h === 'ai' || h === 'settings') { await refreshInfo(); $view.innerHTML = viewSettings(); loadModels(); }
     else if ((m = /^edit-(\d+)$/.exec(h))) { const t = await api('trips/' + m[1]); draft = newDraft(t); $view.innerHTML = viewForm(); }
     else if ((m = /^preview-(\d+)$/.exec(h))) { if (!cur || cur.id !== +m[1]) cur = await api('trips/' + m[1]); $view.innerHTML = viewPreview(); }
     else if ((m = /^trip-(\d+)$/.exec(h))) { if (!keep) sheet = null; $view.innerHTML = await viewTrip(m[1]); }
@@ -410,6 +467,16 @@ document.addEventListener('click', async e => {
   try {
     if (b.matches('[data-sheet-close-bg]') && e.target !== b) return;
     if (b.matches('[data-default-ai]')) { const id = b.dataset.defaultAi; info = await api('settings', { method: 'PUT', body: { defaultAi: id } }); if (draft) draft.ai = id; toast(prov(id).name + ' is the default'); $view.innerHTML = viewSettings(); return; }
+    if (b.matches('[data-depth]')) { const f = b.closest('form'); f.elements.depth.value = b.dataset.depth; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); f.querySelector('[data-depth-txt]').textContent = DEPTH_TXT[b.dataset.depth]; return; }
+    if (b.matches('[data-recommend], [data-freetier]')) {
+      const id = b.dataset.recommend || b.dataset.freetier; const p = prov(id); const f = b.closest('form'); const r = p.recommend; const list = (modelCache[id] && modelCache[id].models) || [];
+      const setSel = (n, v) => { if (!v || !f.elements[n]) return; if (![...f.elements[n].options].some(o => o.value === v)) f.elements[n].insertAdjacentHTML('afterbegin', `<option value="${esc(v)}">${esc(v)}</option>`); f.elements[n].value = v; };
+      if (b.dataset.freetier) {
+        const lite = list.map(m => m.id).filter(x => /flash-lite/.test(x) && !/preview|exp/.test(x)).sort().pop();
+        setSel('model', lite || r.model); f.elements.smallModel.value = ''; f.elements.rpm.value = r.freeTier.rpm;
+        f.querySelector(`[data-depth="${r.freeTier.depth}"]`)?.click();
+      } else { setSel('model', r.model); if (r.smallModel) setSel('smallModel', r.smallModel); else f.elements.smallModel.value = ''; f.querySelector(`[data-depth="${r.depth}"]`)?.click(); }
+      f.querySelector('[data-msg]').innerHTML = '<div class="note">Press Save to keep these settings.</div>'; return; }
     if (b.matches('[data-test]')) { const f = b.closest('form'); const msg = f.querySelector('[data-msg]'); b.disabled = true; msg.innerHTML = '<span class="small muted">Checking…</span>';
       const r = await api('settings/test', { method: 'POST', body: { id: b.dataset.test, key: f.elements.key.value } }); b.disabled = false;
       msg.innerHTML = `<div class="${r.ok ? 'okmsg' : 'err'}">${esc(r.message)}</div>`; return; }
@@ -452,11 +519,12 @@ function hotelsFromSheetAll() { return [...document.querySelectorAll('.sheet .hr
 function askFor(text) { pending = { kind: 'days', text, days: guessDays(text, cur), ai: info.defaultAi }; location.hash = 'preview-' + cur.id; }
 document.addEventListener('submit', async e => {
   if (e.target.matches('[data-prov]')) {
-    e.preventDefault(); const f = e.target; const id = f.dataset.prov; const k = f.elements.key.value.trim(); const msg = f.querySelector('[data-msg]');
+    e.preventDefault(); const f = e.target; const id = f.dataset.prov; const body = readProv(f); const k = body.key; const msg = f.querySelector('[data-msg]');
     try {
-      info = await api('settings', { method: 'PUT', body: { providers: { [id]: Object.assign({ model: f.elements.model.value.trim() }, k ? { key: k } : {}) } } });
+      info = await api('settings', { method: 'PUT', body: { providers: { [id]: body } } });
+      if (k) delete modelCache[id];
       if (k && !info.providers.some(p => p.id === info.defaultAi && p.ready)) info = await api('settings', { method: 'PUT', body: { defaultAi: id } });
-      $view.innerHTML = viewSettings(); toast(k ? `${prov(id).name} key saved` : 'Saved');
+      $view.innerHTML = viewSettings(); loadModels(); toast(k ? `${prov(id).name} key saved` : 'Saved');
       if (k) { const r = await api('settings/test', { method: 'POST', body: { id } }); const m = document.querySelector(`[data-prov="${id}"] [data-msg]`); if (m) m.innerHTML = `<div class="${r.ok ? 'okmsg' : 'err'}">${esc(r.message)}</div>`; }
     } catch (err) { msg.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
     return;
@@ -465,6 +533,8 @@ document.addEventListener('submit', async e => {
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'mvnew') { e.preventDefault(); document.querySelector('[data-mv-add]')?.click(); } });
 document.addEventListener('change', async e => {
   if (e.target.matches('[data-pick]')) { const i = +e.target.dataset.pick; pending.days = e.target.checked ? [...new Set(pending.days.concat([i]))].sort((a, b) => a - b) : pending.days.filter(x => x !== i); const btn = document.querySelector('[data-apply]'); if (btn) btn.textContent = `Re-plan ${pending.days.length || 'selected'} day${pending.days.length === 1 ? '' : 's'}`; return; }
+  if (e.target.matches('[data-prov] select')) { const c = e.target.form.elements[e.target.name + 'Custom']; if (c) { c.hidden = e.target.value !== '__custom'; if (!c.hidden) c.focus(); } return; }
+  if (e.target.matches('#tripform [name=start], #tripform [name=end]')) { readForm(); const h = document.getElementById('costhint'); if (h) h.textContent = costHint(draft.ai); return; }
   if (e.target.matches('.bottombar [name=ai]')) { draft.ai = e.target.value; document.getElementById('costhint').textContent = costHint(draft.ai); const c = document.querySelector('[data-create=gen]'); if (c) c.disabled = !prov(draft.ai).ready; return; }
   if (!e.target.matches('[data-upload]')) return;
   const file = e.target.files[0]; if (!file) return;

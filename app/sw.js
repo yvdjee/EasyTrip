@@ -1,5 +1,5 @@
 /* Offline cache: app shell cache-first; photos, map tiles & fonts stale-while-revalidate. */
-const SHELL = 'kt-shell-v20', RUNTIME = 'kt-runtime-v2';   // v2 drops photo errors cached by v1
+const SHELL = 'kt-shell-v21', RUNTIME = 'kt-runtime-v2';   // v2 drops photo errors cached by v1
 const FILES = ['./', 'index.html', 'css/app.css', 'js/boot.js', 'js/data.js', 'js/app.js', 'trips.html', 'js/trips.js', 'css/trips.css', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => ![SHELL, RUNTIME].includes(k)).map(k => caches.delete(k))))); self.clients.claim(); });

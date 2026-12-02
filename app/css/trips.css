@@ -81,3 +81,6 @@ details.card[open]>summary{margin-bottom:10px}
 .pick input{width:20px;height:20px;accent-color:#C8452B;flex:none;margin-top:2px}
 .okmsg{background:var(--greensoft);color:var(--green);border-radius:12px;padding:10px 12px;font-size:14px}
 form.prov{cursor:default}
+.seg.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.f select{min-height:46px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;font-family:var(--sans);max-width:100%}
+[data-prov] input[name$=Custom]{min-height:44px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}

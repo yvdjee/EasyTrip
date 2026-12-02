@@ -25,6 +25,11 @@ Pick the default there; you can still switch per trip or per change. Every versi
   Anyone on your tailnet can *use* them, so keep the app private (Funnel off).
 - Environment variables still work as a fallback (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`,
   and `CLAUDE_MODEL` / `GEMINI_MODEL` / `DEEPSEEK_MODEL`); a key saved in Settings wins.
+- **Saving tokens** (Settings, per planner): pick the **model** from the list your key can use (Claude models show
+  their price), a cheaper **model for small steps** (hotel lookup, packing list, suggestions), and the **research
+  depth** — *light* searches once in the outline and reuses those facts for every day (the biggest saving), *off*
+  never searches. **Max requests per minute** paces calls for free-tier keys; the **Free-tier key** button sets
+  Gemini up for the free tier (Flash-Lite, no Google Search, 5/min). Each run shows tokens in/out and cost.
 - A full 6–7 day trip is roughly $0.50–$2 with Claude or Gemini, a few cents with DeepSeek (estimates use
   `*_PRICE_IN` / `*_PRICE_OUT` env values, per million tokens). Generation runs on the server, so you can
   close the page; a restart mid-run marks the run failed so you can start it again.

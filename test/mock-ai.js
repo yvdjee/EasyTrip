@@ -51,7 +51,10 @@ const server = http.createServer((req, res) => {
     if (req.method === 'GET' && /^\/(v1\/models|v1beta\/models|models)/.test(req.url)) {   // key checks
       const k = req.headers['x-api-key'] || req.headers['x-goog-api-key'] || (req.headers.authorization || '').replace('Bearer ', '');
       if (k.startsWith('bad')) { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":{"message":"invalid key"}}'); return; }
-      res.end('{"data":[]}'); return;
+      if (req.url.startsWith('/v1/models')) res.end(JSON.stringify({ data: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'].map(id => ({ id, display_name: id.replace(/-/g, ' ') })), has_more: false }));
+      else if (req.url.startsWith('/v1beta/models')) res.end(JSON.stringify({ models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-embedding-001'].map(id => ({ name: 'models/' + id, displayName: id, supportedGenerationMethods: id.includes('embed') ? ['embedContent'] : ['generateContent'] })) }));
+      else res.end(JSON.stringify({ data: [{ id: 'deepseek-v4-flash' }, { id: 'deepseek-v4-pro' }] }));
+      return;
     }
     if (req.url.startsWith('/v1/messages')) {        // Anthropic
       if (req.headers['x-api-key'] === 'bad') { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":{"message":"invalid x-api-key"}}'); return; }
@@ -68,6 +71,10 @@ const server = http.createServer((req, res) => {
       send('content_block_stop', { index: 1 });
       send('message_delta', { delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 2500, server_tool_use: { web_search_requests: 2 } } });
       send('message_stop', {}); res.end(); return;
+    }
+    if (/:streamGenerateContent/.test(req.url) && /quota/.test(req.headers['x-goog-api-key'] || '')) {
+      res.writeHead(429, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded for metric: generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash',
+        details: [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }, { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '37s' }] } })); return;
     }
     if (/:streamGenerateContent/.test(req.url)) {     // Gemini
       const text = j.contents[0].parts[0].text; const research = (j.tools || []).some(t => t.google_search);
