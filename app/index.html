@@ -8,13 +8,13 @@
   /* Apply the saved theme before first paint. Light is the default. */
   (function () { var t = 'light'; try { if (localStorage.getItem('kt:theme') === '"dark"') t = 'dark'; } catch (e) {} document.documentElement.setAttribute('data-theme', t); })();
 </script>
-<meta name="description" content="Kyoto, Nara & Osaka · Jan 6–12, 2027 — day plans, trains, food, map.">
-<title>Our Kansai Trip</title>
+<meta name="description" content="EasyTrip — day plans, trains, food, map.">
+<title>EasyTrip</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Kansai Trip">
+<meta name="apple-mobile-web-app-title" content="EasyTrip">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
@@ -33,7 +33,6 @@
 </nav>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="js/data.js"></script>
-<script src="js/app.js"></script>
+<script src="js/boot.js"></script>
 </body>
 </html>
