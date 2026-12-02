@@ -3,8 +3,6 @@ services:
     build: .
     container_name: kansai-trip
     restart: unless-stopped
-    ports:
-      - "8085:8080"
     environment:                           # optional: AI keys are usually set in the app (Trips → Settings)
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
@@ -13,7 +11,13 @@ services:
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}
       - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-v4-flash}
     volumes:
-      - trip-data:/data        # trips database + shared checklists
+      - trip-data:/data    # shared checklists & luggage tracker
+    networks:
+      - proxy
 
 volumes:
   trip-data:
+
+networks:
+  proxy:
+    external: true
