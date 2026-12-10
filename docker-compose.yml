@@ -1,6 +1,8 @@
 services:
   kansai-trip:
-    build: .
+    # Built by GitHub Actions (.github/workflows/docker.yml) on every push to main.
+    # To build locally instead, replace `image:` with `build: .`
+    image: ghcr.io/yvdjee/easytrip:latest
     container_name: kansai-trip
     restart: unless-stopped
     environment:                           # optional: AI keys are usually set in the app (Trips → Settings)
@@ -10,8 +12,10 @@ services:
       - CLAUDE_MODEL=${CLAUDE_MODEL:-claude-sonnet-5-5}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}
       - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-v4-flash}
+    ports:
+      - "8081:8080"        # reached by the NAS Nginx Proxy Manager over Tailscale
     volumes:
-      - trip-data:/data    # shared checklists & luggage tracker
+      - trip-data:/data    # trips database (SQLite), shared checklists & luggage tracker
     networks:
       - proxy
 
