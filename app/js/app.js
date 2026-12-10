@@ -1,18 +1,30 @@
 {
 'use strict';
 const T = window.TRIP;
+/* Trip-specific settings (the generator fills these; the original Kansai plan gets Japan defaults). */
+const NS = window.TRIP_NS || 'kt:';                       // localStorage namespace per trip
+const SYNC_URL = window.TRIP_SYNC || 'api/state';
+const TZ = T.timezone || 'Asia/Tokyo', TZL = T.tzLabel || 'Japan';
+const CUR = T.currency || { code: 'JPY', symbol: '¥', name: 'yen' };
+const HOME = T.homeCurrency || { code: 'PHP', symbol: '₱', name: 'peso' };
+const LANG = T.localLang && T.localLang.name && !/^english$/i.test(T.localLang.name) ? T.localLang : null;
+const LANG_TAG = ({ Japanese: 'ja', Korean: 'ko', Chinese: 'zh', Mandarin: 'zh', Thai: 'th', Vietnamese: 'vi', French: 'fr', Spanish: 'es', Italian: 'it', German: 'de', Portuguese: 'pt', Indonesian: 'id', Turkish: 'tr', Greek: 'el', Arabic: 'ar' })[LANG?.name] || '';
+const LANG_NAME = LANG ? LANG.name : 'local-language';
+const langBadge = () => LANG ? `<span class="badge" lang="${LANG_TAG}">${esc(LANG.label || LANG.name)}</span>` : '';
+const keyFor = k => (k === 'theme' ? 'kt:' : NS) + k;   // theme is per phone, not per trip
 const $view = document.getElementById('view');
 const DAYS = T.days;
+const CITIES = [...new Set(DAYS.map(d => d.city).filter(Boolean))];
 const MS_DAY = 864e5;
 
 /* ---------- helpers ---------- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SHARED_RE = /^(buy|pack|rate|opts|lug:[A-Za-z0-9_-]{1,40})$/;   // synced between phones
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('kt:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  get(k, d) { try { const v = localStorage.getItem(keyFor(k)); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) {
     const prev = SHARED_RE.test(k) ? store.get(k, null) : undefined;
-    try { localStorage.setItem('kt:' + k, JSON.stringify(v)); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(keyFor(k), JSON.stringify(v)); } catch { /* storage unavailable */ }
     if (prev !== undefined) syncQueue(k, prev, v);
   }
 };
@@ -28,8 +40,8 @@ function applyOptions() {
     .map((s, i) => [s, i]).sort((a, b) => toMinsRaw(a[0].t) - toMinsRaw(b[0].t) || a[1] - b[1]).map(x => x[0]);
 }
 applyOptions();
-const yen = n => '¥' + Math.round(n).toLocaleString('en-US');
-const php = n => '₱' + Math.round(n * rate()).toLocaleString('en-US');
+const yen = n => CUR.symbol + Math.round(n).toLocaleString('en-US');
+const php = n => HOME.symbol + Math.round(n * rate()).toLocaleString('en-US');
 const range = c => c[0] === c[1] ? yen(c[0]) : `${yen(c[0])}–${Math.round(c[1]).toLocaleString('en-US')}`;
 const rangePhp = c => c[0] === c[1] ? php(c[0]) : `${php(c[0])}–${Math.round(c[1] * rate()).toLocaleString('en-US')}`;
 /* Google Maps directions use place names, not coordinates: coordinates get reverse-geocoded to a postal
@@ -50,15 +62,17 @@ function stopDirections(s) {
 const stopPlace = s => s.at || s.tr?.fromQ || s.go?.from || s.q || (s.hotel && T.hotels[s.hotel]?.q) || null;
 const gmapsSearch = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-/* Japan time "now" */
+/* Destination time "now" */
 /* Preview clock: shift "now" to any trip moment (Settings, or ?now=2027-01-07T10:30 in the URL). Per phone only. */
 const clockOffset = () => Number(store.get('clock-offset', 0)) || 0;
-const jstEpoch = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5]) : null; };
+const tzParts = ms => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  .formatToParts(new Date(ms)).reduce((a, x) => (a[x.type] = x.value, a), {});
+const tzOffset = ms => { const p = tzParts(ms); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(ms / 6e4) * 6e4; };
+const jstEpoch = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || ''); if (!m) return null; const g = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]); return g - tzOffset(g - tzOffset(g)); };
 function setPreview(iso) { const t = jstEpoch(iso); store.set('clock-offset', t == null ? 0 : t - Date.now()); }
 try { const q = new URLSearchParams(location.search).get('now'); if (q) setPreview(q === 'off' ? '' : q); } catch { /* no query */ }
 function jstNow() {
-  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .formatToParts(new Date(Date.now() + clockOffset())).reduce((a, x) => (a[x.type] = x.value, a), {});
+  const p = tzParts(Date.now() + clockOffset());
   return { date: `${p.year}-${p.month}-${p.day}`, mins: (+p.hour) * 60 + (+p.minute) };
 }
 const toMins = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
@@ -110,7 +124,7 @@ async function loadWeather() {
   try {
     await Promise.all(DAYS.map(async d => {
       if (dayDiff(d.date, n.date) < 0) return;
-      const u = `https://api.open-meteo.com/v1/forecast?latitude=${d.wx.lat}&longitude=${d.wx.lng}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&start_date=${d.date}&end_date=${d.date}`;
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${d.wx.lat}&longitude=${d.wx.lng}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=${encodeURIComponent(TZ)}&start_date=${d.date}&end_date=${d.date}`;
       const r = await fetch(u); if (!r.ok) return;
       const j = await r.json(); const dl = j.daily;
       live[d.date] = { hi: Math.round(dl.temperature_2m_max[0]), lo: Math.round(dl.temperature_2m_min[0]), txt: WMO(dl.weather_code[0]), rain: dl.precipitation_probability_max[0] };
@@ -188,7 +202,7 @@ function nowBannerInner() {
   const nx = next?.s; const dir = nx ? stopDirections(nx) : null; const card = nx ? stopCardData(nx) : null;
   const tomorrow = DAYS[x.idx + 1];
   return `
-    <div class="spread"><span class="nb-clock"><span class="dot" aria-hidden="true"></span>Now · ${esc(hhmm(n.mins))} Japan · ${esc(d.tag)}</span>${preview ? '<a class="badge r" href="#pack" style="text-decoration:none">Preview time</a>' : ''}</div>
+    <div class="spread"><span class="nb-clock"><span class="dot" aria-hidden="true"></span>Now · ${esc(hhmm(n.mins))} ${esc(TZL)} · ${esc(d.tag)}</span>${preview ? '<a class="badge r" href="#pack" style="text-decoration:none">Preview time</a>' : ''}</div>
     ${cur ? `<span class="small nb-cur">Now: <b>${esc(cur.s.n)}</b></span>` : ''}
     ${nx ? `<a class="nb-next" href="#${d.id}">
         <span class="nb-when">${leave ? `Leave by ${esc(hhmm(leave.at))}` : `Next · ${esc(nx.t)}`}<b class="nb-count">${esc(fmtIn((leave ? leave.at : next.m) - n.mins))}</b></span>
@@ -231,13 +245,15 @@ async function toggleReminders() {
 const remindersCard = () => `<div class="card list" style="gap:8px"><b>Leave-by reminders</b>
   <span class="small muted">A heads-up about 5 minutes before you need to leave for each train, bus, taxi or flight. Works while the app is open or recently used; on iPhone add the app to the Home Screen first.</span>
   <button class="btn ${remindersOn() ? 'dark' : ''}" type="button" data-reminders style="align-self:flex-start">${remindersOn() ? '✓ Reminders on — turn off' : 'Turn on reminders'}</button></div>`;
-const previewCard = () => { const off = clockOffset(); const cur = off ? (() => { const n = jstNow(); return `${n.date}T${hhmm(n.mins)}`; })() : '2027-01-07T10:30';
+const previewCard = () => { const off = clockOffset(); const cur = off ? (() => { const n = jstNow(); return `${n.date}T${hhmm(n.mins)}`; })() : `${(DAYS[1] || DAYS[0]).date}T10:30`;
   return `<div class="card list" style="gap:8px"><b>Preview trip time</b>
-  <span class="small muted">Try the live "Now" bar before January. Only changes this phone.</span>
-  <label class="lug-form" style="grid-template-columns:1fr"><span class="small muted">Japan time</span><input type="datetime-local" id="preview-at" min="2027-01-06T00:00" max="2027-01-12T23:59" value="${esc(cur)}"></label>
+  <span class="small muted">Try the live "Now" bar before the trip. Only changes this phone.</span>
+  <label class="lug-form" style="grid-template-columns:1fr"><span class="small muted">${esc(TZL)} time</span><input type="datetime-local" id="preview-at" min="${T.start}T00:00" max="${T.end}T23:59" value="${esc(cur)}"></label>
   <div class="actions"><button class="btn dark" type="button" data-preview="on">Preview this time</button>${off ? '<button class="btn" type="button" data-preview="off">Back to real time</button>' : ''}</div></div>`; };
 
 /* ---------- budget (computed from the itinerary; excludes airfare & hotels) ---------- */
+const feeHint = () => { const n = []; DAYS.forEach(d => d.stops.forEach(s => { if (s.f > 0) n.push([s.f, s.n.split(' · ')[0]]); }));
+  return n.sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]).join(', ') + (n.length > 3 ? '…' : ''); };
 const B = T.budget || { pax: 2, meals: {}, dayMeals: {}, luggage: {}, bufferPct: 0, notIncluded: [] };
 const dayTransit = d => d.stops.reduce((a, s) => a + (s.tr?.fare || 0) + (s.cost || 0), 0);          // per person
 const dayFees = d => d.stops.reduce((a, s) => a + (s.f || 0), 0);                                      // per person
@@ -276,13 +292,13 @@ function viewBudget() {
       <thead><tr><th>For ${b.P} people</th><th class="amt">Low</th><th class="amt mid">Likely</th><th class="amt">High</th></tr></thead>
       <tbody>
         ${row('Trains, buses & taxis', b.transport, 'Every fare on the plan, incl. Haruka, Kintetsu Limited Express and Rapi:t')}
-        ${row('Tickets & entrance fees', b.fees, 'teamLab, temples, castle, Sky Building…')}
+        ${row('Tickets & entrance fees', b.fees, feeHint())}
         ${row('Food & drinks', b.food, 'Low: konbini & cheap eats · Likely: the places in this app · High: splurge dinners')}
         ${b.lugRows.length ? row('Luggage delivery', b.luggage, b.lugRows.map(r => `${r.L.title} · ${r.bags} bag${r.bags > 1 ? 's' : ''}`).join(' + ')) : ''}
         ${row(`Buffer (${B.bufferPct}%)`, b.buffer, 'Coin lockers, vending machines, the odd taxi')}
       </tbody>
       <tfoot><tr><td><b>Total</b></td>${b.total.map((x, i) => `<td class="amt${i === 1 ? ' mid' : ''}"><b>${esc(yen(x))}</b></td>`).join('')}</tr>
-      <tr><td class="muted">In pesos</td>${b.total.map((x, i) => `<td class="amt muted${i === 1 ? ' mid' : ''}">${esc(php(x))}</td>`).join('')}</tr></tfoot>
+      <tr><td class="muted">In ${esc(HOME.name)}s</td>${b.total.map((x, i) => `<td class="amt muted${i === 1 ? ' mid' : ''}">${esc(php(x))}</td>`).join('')}</tr></tfoot>
     </table></div>
     <h2 class="section-title">Day by day (likely)</h2>
     <div class="card scroll"><table class="budget">
@@ -295,28 +311,27 @@ function viewBudget() {
     <ul class="lug-need">${B.notIncluded.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
     <h2 class="section-title">Tips</h2>
     <ul class="lug-need">
-      <li>Bring about ${esc(yen(round1k(b.total[1] * 0.4)))} in cash for the two of you. Many small shops, temples and food stalls are cash-only; trains and konbini take IC cards.</li>
-      <li>Top up each ICOCA/Suica with about ${esc(yen(Math.ceil(b.transport[1] / b.P / 1000) * 1000))} for all the train rides.</li>
-      <li>Prices are estimates from Nov 2026 listings. teamLab tickets change price by date.</li>
+      ${(T.budget.tips || ['Bring about {cash} in cash for the two of you. Many small shops, temples and food stalls are cash-only; trains and konbini take IC cards.', 'Top up each ICOCA/Suica with about {topup} for all the train rides.', 'Prices are estimates from Nov 2026 listings. teamLab tickets change price by date.'])
+        .map(t => `<li>${esc(t.replace('{cash}', yen(round1k(b.total[1] * 0.4))).replace('{topup}', yen(Math.ceil(b.transport[1] / b.P / 1000) * 1000)))}</li>`).join('')}
     </ul>
-    <p class="small muted">Peso figures use your rate in Settings (${rate()} ₱ per ¥). Updates automatically when the plan or your luggage booking changes.</p>
+    <p class="small muted">${esc(cap(HOME.name))} figures use your rate in Settings (${rate()} ${esc(HOME.symbol)} per ${esc(CUR.symbol)}). Updates automatically when the plan or your luggage booking changes.</p>
   </div>`;
 }
 
 function viewHome() {
-  const cities = [['Kyoto', DAYS[1]], ['Nara', DAYS[3]], ['Osaka', DAYS[5]]];
+  const cities = CITIES.slice(0, 4).map(c => [c, DAYS.find(d => d.city === c && d !== DAYS[0]) || DAYS.find(d => d.city === c)]);
   const anyLive = cities.some(([, d]) => wxFor(d).live);
   const ti = todayIndex();
   return `
   <header class="hero">
-    <div class="spread"><span class="small" style="color:#C9CDD8">Kyoto · Nara · Osaka</span><span class="pill red">${esc(countdownText())}</span></div>
+    <div class="spread"><span class="small" style="color:#C9CDD8"><a href="trips.html" style="color:inherit">All trips</a> · ${esc(CITIES.join(' · '))}</span><span class="pill red">${esc(countdownText())}</span></div>
     <div class="spread"><h1>${esc(T.title)}</h1>${themeSwitch()}</div>
     <p class="sub">${fmtDate(T.start, { month: 'short', day: 'numeric' })} – ${fmtDate(T.end, { month: 'short', day: 'numeric', year: 'numeric' })} · ${DAYS.length} days · ${esc(T.travellers.join(' & '))}</p>
     <div class="wxgrid">${cities.map(([c, d]) => { const w = wxFor(d); return `<div class="wx"><span>${c}</span><b>${w.hi}° / ${w.lo}°</b><span>${esc(w.txt)}</span></div>`; }).join('')}</div>
-    <p class="sub small">${anyLive ? 'Live forecast · Open-Meteo' : 'January averages — live forecast starts ~2 weeks before the trip'}</p>
+    <p class="sub small">${anyLive ? 'Live forecast · Open-Meteo' : 'Seasonal averages — live forecast starts ~2 weeks before the trip'}</p>
   </header>
   <div class="wrap list">
-    ${!store.get('offline', null) && dayDiff(jstNow().date, T.end) <= 0 ? `<a class="card spread" style="text-decoration:none;border:2px solid var(--amber)" href="#pack"><span><b>Before you fly: save the trip offline</b><br><span class="small muted">Photos, walking routes & weather for all 7 days</span></span><span class="badge r">Not saved</span></a>` : ''}
+    ${!store.get('offline', null) && dayDiff(jstNow().date, T.end) <= 0 ? `<a class="card spread" style="text-decoration:none;border:2px solid var(--amber)" href="#pack"><span><b>Before you fly: save the trip offline</b><br><span class="small muted">Photos, walking routes & weather for all ${DAYS.length} days</span></span><span class="badge r">Not saved</span></a>` : ''}
     ${!me() ? `<div class="card list" style="gap:8px"><b>Who's using this phone?</b><span class="small muted">So the other phone can see who ticked what.</span>${whoPicker()}</div>` : ''}
     ${nowBanner()}
     <h2 class="section-title">Day by day</h2>
@@ -326,8 +341,8 @@ function viewHome() {
         <div class="t"><b>${esc(d.title)}${(d.options || []).filter(o => optOn(o.id)).map(o => ' + ' + esc(o.title.split(' (')[0])).join('')}</b><span class="small muted">${esc(d.sum || d.stops.filter(s => s.k === 'place').slice(0, 4).map(s => s.n.split(' · ')[0]).join(' · ') || d.stops[0].n)}</span></div>
         <span class="city">${esc(d.city)}</span>
       </a>`).join('')}
-    ${(() => { const b = budgetCalc(); return `<a class="card spread" style="text-decoration:none" href="#budget"><span><b>Trip budget for ${b.P}</b><br><span class="small muted">Excl. airfare & hotels · range ${esc(yen(round1k(b.total[0])))}–${esc(yen(round1k(b.total[2])))}</span></span><span style="text-align:right"><b style="font-size:20px">${esc(yen(round1k(b.total[1])))}</b><br><span class="small muted">≈ ${esc(php(round1k(b.total[1])))}</span></span></a>`; })()}
-    <a class="card spread" style="text-decoration:none" href="#cards"><span><b>Show-to-staff cards</b><br><span class="small muted">Hotel address, places & phrases in big Japanese</span></span><span class="badge" lang="ja">日本語</span></a>
+    ${(() => { const b = budgetCalc(); return `<a class="card spread" style="text-decoration:none" href="#budget"><span><b>Trip budget for ${b.P}</b><br><span class="small muted">Excl. airfare & hotels · range ${esc(yen(round1k(b.total[0])))}–${esc(yen(round1k(b.total[2])))}</span></span><span style="text-align:right"><b style="font-size:20px;white-space:nowrap">${esc(yen(round1k(b.total[1])))}</b><br><span class="small muted">≈ ${esc(php(round1k(b.total[1])))}</span></span></a>`; })()}
+    <a class="card spread" style="text-decoration:none" href="#cards"><span><b>Show-to-staff cards</b><br><span class="small muted">Hotel address, places & phrases in big ${esc(LANG_NAME)} text</span></span>${langBadge()}</a>
     <h2 class="section-title">Flights</h2>
     ${['out', 'ret'].map(k => T.flights?.[k] ? `<a class="card" style="text-decoration:none" href="#${k === 'out' ? DAYS[0].id : DAYS[DAYS.length - 1].id}">${flightBlock(T.flights[k], true)}</a>` : '').join('')}
     <h2 class="section-title">Hotels</h2>
@@ -432,7 +447,7 @@ function stopCard(s, d, i, state) {
           <div><small>Arrives</small><b>${esc(tr.arr)}${tr.arrPlat ? ' · P' + esc(tr.arrPlat) : ''}</b></div>
         </div>
         <span class="exit">Exit: ${esc(tr.exit)}</span>
-        <span class="small">Fare ≈ ${esc(yen(tr.fare))} · ${esc(php(tr.fare))} per person · IC card OK</span>
+        <span class="small">Fare ≈ ${esc(yen(tr.fare))} · ${esc(php(tr.fare))} per person${T.transitPay !== '' ? ' · ' + esc(T.transitPay || 'IC card OK') : ''}</span>
         <details${state === 'now' ? ' open' : ''}><summary>Step-by-step</summary><ol>${tr.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>
       </div>` : ''}
       ${s.tip ? `<p class="tip"><b>Tip:</b> ${esc(s.tip)}</p>` : ''}
@@ -469,7 +484,7 @@ function viewDay(id) {
     <div class="box blue"><b>Wear:</b> ${esc(d.wear)}<br><span class="muted small">${esc(d.sun)}</span></div>
     ${d.note ? `<div class="box amber">${esc(d.note)}</div>` : ''}
     ${(d.options || []).map(o => { const on = optOn(o.id); return `<div class="card optcard${on ? ' on' : ''}">
-      <div class="spread"><span><span class="small muted">${on ? 'Added to ' + esc(d.tag) : 'Optional'}</span><br><b>${esc(o.title)}</b> <span class="jp" lang="ja">${esc(o.jp || '')}</span></span>
+      <div class="spread"><span><span class="small muted">${on ? 'Added to ' + esc(d.tag) : 'Optional'}</span><br><b>${esc(o.title)}</b> <span class="jp" lang="${LANG_TAG}">${esc(o.jp || '')}</span></span>
       <button class="btn ${on ? 'dark' : ''}" type="button" data-opt="${esc(o.id)}" aria-pressed="${on}">${on ? '✓ Added' : 'Add to plan'}</button></div>
       <span class="small">${esc(o.desc)}</span><span class="small muted">${esc(o.extra)}</span></div>`; }).join('')}
   </div>
@@ -659,8 +674,10 @@ function drawMap(pts, numbered) {
 }
 
 const CUISINE = [['Tsukemen', /tsukemen|dipping noodle/i], ['Ramen', /ramen/i], ['Sushi', /sushi|zushi/i], ['Okonomiyaki & takoyaki', /okonomi|takoyaki|modan/i], ['Grill & meat', /yakiniku|wagyu|katsu|beef|eel|unagi/i],
-  ['Street food', /stall|market|skewer|tamago|octopus|kushikatsu|butaman/i], ['Tofu & Kyoto', /tofu|yudofu|soba|kamameshi|kaiseki|udon/i],
-  ['Sweets & café', /matcha|mochi|latte|coffee|cheese|zenzai|kuzukiri|parfait|donut|tart|daifuku|flat white/i], ['Izakaya', /izakaya|oden|sake|highball/i]];
+  ['Street food', /stall|market|skewer|tamago|octopus|kushikatsu|butaman/i], ['Tofu, soba & udon', /tofu|yudofu|soba|kamameshi|kaiseki|udon/i],
+  ['Sweets & café', /matcha|mochi|latte|coffee|cheese|zenzai|kuzukiri|parfait|donut|tart|daifuku|flat white/i], ['Izakaya', /izakaya|oden|sake|highball/i],
+  ['Seafood', /seafood|crab|oyster|prawn|shrimp|lobster|clam|squid/i], ['Pizza & pasta', /pizza|pasta|risotto/i], ['BBQ & grill', /bbq|barbecue|grilled|samgyeop|churrasco/i],
+  ['Noodles', /noodle|pho|laksa|pad thai|mee|mian/i], ['Bakery', /bakery|pastry|croissant|bread|pastel|nata/i]];
 let eatFilter = 'All', eatCity = 'All', eatQ = '';
 function viewEat() {
   const all = [];
@@ -672,8 +689,8 @@ function viewEat() {
   <div class="wrap list">
     <h1 style="font-size:30px">What are we craving?</h1>
     <input class="search" id="q" type="search" placeholder="Search dishes or places" aria-label="Search food" value="${esc(eatQ)}">
-    <nav class="chips" aria-label="City">${['All', 'Kyoto', 'Nara', 'Osaka'].map(c => `<button type="button" data-city="${c}" class="${c === eatCity ? 'on' : ''}">${c}</button>`).join('')}</nav>
-    <nav class="chips" aria-label="Cuisine">${['All', ...CUISINE.map(c => c[0])].map(c => `<button type="button" data-cui="${esc(c)}" class="${c === eatFilter ? 'on' : ''}">${esc(c)}</button>`).join('')}</nav>
+    <nav class="chips" aria-label="City">${['All', ...CITIES].map(c => `<button type="button" data-city="${c}" class="${c === eatCity ? 'on' : ''}">${c}</button>`).join('')}</nav>
+    <nav class="chips" aria-label="Cuisine">${['All', ...CUISINE.filter(([, r]) => all.some(x => r.test(x.e.what + ' ' + x.e.n))).map(c => c[0])].map(c => `<button type="button" data-cui="${esc(c)}" class="${c === eatFilter ? 'on' : ''}">${esc(c)}</button>`).join('')}</nav>
     <span class="small muted">${list.length} places · budgets per person</span>
     ${list.map(x => `
       <div class="card list" style="gap:8px">
@@ -695,12 +712,12 @@ function viewPack() {
   <div class="wrap list">
     <h1 style="font-size:30px">Must-buy</h1>
     ${checklist('buy', T.mustBuy, b => `<b>${esc(b.n)}</b><br><span class="small muted">${esc(b.where)} · ${esc(range(b.c))} (${esc(rangePhp(b.c))})</span>${b.note ? `<br><span class="small" style="color:var(--redink)">${esc(b.note)}</span>` : ''}`)}
-    <a class="card spread" style="text-decoration:none" href="#cards"><span><b>Show-to-staff cards</b><br><span class="small muted">Big Japanese text for taxis, hotels & stations</span></span><span class="badge" lang="ja">日本語</span></a>
+    <a class="card spread" style="text-decoration:none" href="#cards"><span><b>Show-to-staff cards</b><br><span class="small muted">Big ${esc(LANG_NAME)} text for taxis, hotels & stations</span></span>${langBadge()}</a>
     <a class="card spread" style="text-decoration:none" href="#budget"><span><b>Trip budget</b><br><span class="small muted">Transport, tickets, food & luggage for 2</span></span><span class="badge">${esc(yen(round1k(budgetCalc().total[1])))}</span></a>
     <h2 class="section-title">Luggage delivery</h2>
     ${(T.luggage || []).map(L => { const d = DAYS.find(x => x.id === L.day); const [lab, cls] = lugStatus(L.id); const st = lugState(L.id);
       return `<a class="card spread" style="text-decoration:none" href="#${L.day}"><span><b>${esc(L.title)}</b>${L.optional ? ' <span class="small muted">(optional)</span>' : ''}<br><span class="small muted">${esc(d ? d.tag + ' · ' + fmtDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' }) : '')}${st.ref ? ' · #' + esc(st.ref) : ''}${st.svc ? ' · ' + esc(st.svc) : ''}</span></span><span class="badge ${cls}">${esc(lab)}</span></a>`; }).join('')}
-    <h2 class="section-title">Packing for January</h2>
+    <h2 class="section-title">Packing for ${esc(fmtDate(T.start, { month: 'long' }))}</h2>
     ${checklist('pack', T.packing, p => `<b>${esc(p)}</b>`)}
     <h2 class="section-title">Handy phrases</h2>
     <div class="card"><table>${T.phrases.map(p => `<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td></tr>`).join('')}</table></div>
@@ -712,21 +729,25 @@ function viewPack() {
     ${remindersCard()}
     ${previewCard()}
     <div class="card list" style="gap:8px"><b>Who's using this phone?</b><span class="small muted">Shown as "Updated by …" on the other phone.</span>${whoPicker()}</div>
-    <div class="card list" style="gap:6px"><b>Sync</b><span class="badge" data-sync-status style="align-self:flex-start;white-space:normal"></span><span class="small muted">Must-buy, packing, luggage tracker and peso rate are shared between both phones. Theme stays per phone.</span><button class="btn" type="button" data-sync-now style="align-self:flex-start">Sync now</button></div>
+    <div class="card list" style="gap:6px"><b>Sync</b><span class="badge" data-sync-status style="align-self:flex-start;white-space:normal"></span><span class="small muted">Must-buy, packing, luggage tracker and ${esc(HOME.name)} rate are shared between both phones. Theme stays per phone.</span><button class="btn" type="button" data-sync-now style="align-self:flex-start">Sync now</button></div>
     <div class="card spread"><span><b>Theme</b><br><span class="small muted">Saved on this phone</span></span>${themeSwitch()}</div>
-    <label class="card list" style="gap:6px"><b>Peso per yen</b><span class="small muted">Used for all ₱ estimates. Check today's rate before the trip.</span>
+    <label class="card list" style="gap:6px"><b>${esc(cap(HOME.name))} per ${esc(CUR.name)}</b><span class="small muted">Used for all ${esc(HOME.symbol)} estimates. Check today's rate before the trip.</span>
       <input class="search" id="rate" type="number" step="0.01" min="0.1" max="1" value="${rate()}" inputmode="decimal"></label>
 
   </div>`;
 }
 
 /* ---------- "show the driver / staff" cards ----------
-   Big Japanese text to hold up to a taxi driver, hotel desk or station staff. */
+   Big local-language text to hold up to a taxi driver, hotel desk or station staff. */
+const CL = Object.assign(LANG?.name === 'Japanese'
+  ? { address: 'この住所までお願いします。', addressRo: 'Kono jūsho made onegaishimasu.', station: '{station}まで行きたいです。何番線ですか？', stationRo: '… made ikitai desu. Nan-bansen desu ka?', here: 'ここまでお願いします。', hereRo: 'Koko made onegaishimasu.' }
+  : { address: 'Please take me to this address.', station: 'I would like to go to {station}. Which platform?', here: 'Please take me here.' }, T.cardLines || {});
 function stopCardData(s) {
-  const h = s.hotel ? T.hotels[s.hotel] : (s.go?.to && /Resol/i.test(s.go.to) ? T.hotels.kyoto : null);
-  if (h) return h.jp ? { label: 'Taxi / hotel', jp: h.jp, line: 'この住所までお願いします。', ro: 'Kono jūsho made onegaishimasu.', addr: h.jpAddr || '', en: h.n + (h.addr ? ' — ' + h.addr : ''), tel: h.tel } : null;
-  if (s.tr?.toJp) return { label: 'Station staff', jp: s.tr.toJp, line: `${s.tr.toJp}まで行きたいです。何番線ですか？`, ro: `… made ikitai desu. Nan-bansen desu ka?`, en: `I'd like to go to ${s.tr.to}. Which platform?` };
-  if (s.jp) return { label: 'Taxi', jp: s.jp, line: 'ここまでお願いします。', ro: 'Koko made onegaishimasu.', en: `Please take me here: ${s.n}` };
+  const goHotel = s.go?.to ? Object.keys(T.hotels).find(k => s.go.to.toLowerCase().includes(String(T.hotels[k].n || '').toLowerCase().split(' ').slice(0, 3).join(' '))) : null;
+  const h = s.hotel ? T.hotels[s.hotel] : (goHotel ? T.hotels[goHotel] : null);
+  if (h) return h.jp ? { label: 'Taxi / hotel', jp: h.jp, line: CL.address, ro: CL.addressRo, addr: h.jpAddr || '', en: h.n + (h.addr ? ' — ' + h.addr : ''), tel: h.tel } : null;
+  if (s.tr?.toJp) return { label: 'Station staff', jp: s.tr.toJp, line: CL.station.replace('{station}', s.tr.toJp), ro: CL.stationRo, en: `I'd like to go to ${s.tr.to}. Which platform?` };
+  if (s.jp) return { label: 'Taxi', jp: s.jp, line: CL.here, ro: CL.hereRo, en: `Please take me here: ${s.n}` };
   return null;
 }
 function cardById(id) {
@@ -743,7 +764,7 @@ function openCard(id) {
   if (!el) { el = document.createElement('div'); el.id = 'bigcard'; el.className = 'bigcard'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.append(el); }
   el.innerHTML = `
     <div class="bc-top"><span>${esc(c.label)}</span><button type="button" class="btn" data-card-close>Close</button></div>
-    <div class="bc-body" lang="ja">
+    <div class="bc-body" lang="${LANG_TAG}">
       ${c.phrase ? `<p class="bc-main">${esc(c.jp)}</p>` : `<p class="bc-main">${esc(c.jp)}</p>${c.addr ? `<p class="bc-addr">${esc(c.addr)}</p>` : ''}<p class="bc-line">${esc(c.line)}</p>`}
       ${c.tel ? `<p class="bc-addr">☎ ${esc(c.tel)}</p>` : ''}
     </div>
@@ -761,14 +782,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard();
 
 function viewCards() {
   const cats = [...new Set((T.jpCards || []).map(c => c.cat))];
-  const btn = (id, title, sub) => `<button type="button" class="card cardbtn" data-card="${esc(id)}"><span lang="ja" class="cb-jp">${esc(title)}</span><span class="small muted">${esc(sub)}</span></button>`;
+  const btn = (id, title, sub) => `<button type="button" class="card cardbtn" data-card="${esc(id)}"><span lang="${LANG_TAG}" class="cb-jp">${esc(title)}</span><span class="small muted">${esc(sub)}</span></button>`;
   return `
   <div class="wrap list">
     <a class="small" style="color:var(--blue);font-weight:600;text-decoration:none" href="#pack">← Buy & pack</a>
     <h1 style="font-size:30px">Show-to-staff cards</h1>
-    <p class="muted" style="margin:0">Tap a card for big Japanese text to show a taxi driver, hotel desk or station staff. Works offline.</p>
+    <p class="muted" style="margin:0">Tap a card for big ${esc(LANG_NAME)} text to show a taxi driver, hotel desk or station staff. Works offline.</p>
     <h2 class="section-title">Hotels</h2>
-    ${Object.entries(T.hotels).map(([k, h]) => h.jp ? btn('h:' + k, h.jp, h.n) : `<div class="card small muted">${esc(h.n)} — add its Japanese name in data.js to get a taxi card.</div>`).join('')}
+    ${Object.entries(T.hotels).map(([k, h]) => h.jp ? btn('h:' + k, h.jp, h.n) : `<div class="card small muted">${esc(h.n)} — no local-script name yet (regenerate the hotel in Trips to get a taxi card).</div>`).join('')}
     ${cats.map(c => `<h2 class="section-title">${esc(c)}</h2>${T.jpCards.map((p, i) => p.cat === c ? btn('p:' + i, p.jp, p.en) : '').join('')}`).join('')}
     <h2 class="section-title">Places & stations</h2>
     ${DAYS.map((d, di) => { const items = d.stops.map((s, si) => { const cd = stopCardData(s); return cd && !s.hotel ? btn(`s:${di}:${si}`, cd.jp, `${d.tag} · ${s.n}`) : ''; }).join('');
@@ -827,7 +848,7 @@ function offlineStatus() {
     <button class="btn dark" type="button" data-offline-go style="align-self:flex-start">${icon('dl')}${info ? 'Update download' : 'Download for offline'}</button>
     <span class="small muted">About 5–10 MB. Best on Wi-Fi the night before you fly, and again before Day 1 for the latest weather.</span>
     ${swOk ? '' : '<span class="small" style="color:var(--amber)"><b>Note:</b> full offline mode needs the https://…ts.net link, added to the Home Screen.</span>'}
-    <span class="small muted">Street maps aren't bulk-downloaded (OpenStreetMap doesn't allow it). Offline, the app still shows pins and walking routes. For full offline street maps, install <a href="https://organicmaps.app/" target="_blank" rel="noopener">Organic Maps</a> and download Kyoto, Nara & Osaka.</span>`;
+    <span class="small muted">Street maps aren't bulk-downloaded (OpenStreetMap doesn't allow it). Offline, the app still shows pins and walking routes. For full offline street maps, install <a href="https://organicmaps.app/" target="_blank" rel="noopener">Organic Maps</a> and download ${esc(CITIES.join(', '))}.</span>`;
 }
 function renderOffline() { document.querySelectorAll('[data-offline]').forEach(e => { e.innerHTML = offlineStatus(); }); }
 const offlineCard = () => `<div class="card list" style="gap:8px"><b>Download for offline</b><div class="list" style="gap:8px" data-offline>${offlineStatus()}</div></div>`;
@@ -839,8 +860,8 @@ const flat = v => { if (v === null || typeof v !== 'object') return { _: v }; co
   for (const [a, b] of Object.entries(v)) { if (b && typeof b === 'object') for (const [c, d] of Object.entries(b)) o[a + '__' + c] = d; else o[a] = b; } return o; };
 const unflat = o => { const ks = Object.keys(o); if (ks.length === 1 && ks[0] === '_') return o._; const r = {};
   for (const [a, b] of Object.entries(o)) { const i = a.indexOf('__'); if (i > 0) (r[a.slice(0, i)] ||= {})[a.slice(i + 2)] = b; else r[a] = b; } return r; };
-const rawGet = k => { try { const v = localStorage.getItem('kt:' + k); return v == null ? null : JSON.parse(v); } catch { return null; } };
-const rawSet = (k, v) => { try { localStorage.setItem('kt:' + k, JSON.stringify(v)); } catch { /* full */ } };
+const rawGet = k => { try { const v = localStorage.getItem(keyFor(k)); return v == null ? null : JSON.parse(v); } catch { return null; } };
+const rawSet = (k, v) => { try { localStorage.setItem(keyFor(k), JSON.stringify(v)); } catch { /* full */ } };
 const sync = { status: 'starting', last: 0, meta: rawGet('sync-meta') || {}, queue: rawGet('sync-queue') || [], timer: null, pending: false };
 const me = () => rawGet('me') || '';
 function syncQueue(k, prev, next) {
@@ -877,8 +898,8 @@ async function syncNow() {
   try {
     const sending = sync.queue.slice();
     const r = sending.length
-      ? await fetch('api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes: sending }), cache: 'no-store' })
-      : await fetch('api/state', { cache: 'no-store' });
+      ? await fetch(SYNC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes: sending }), cache: 'no-store' })
+      : await fetch(SYNC_URL, { cache: 'no-store' });
     if (!r.ok) throw new Error('http ' + r.status);
     const j = await r.json(); if (!j || !j.ok) throw new Error('bad reply');
     if (sending.length) { sync.queue = sync.queue.filter(c => !sending.includes(c)); rawSet('sync-queue', sync.queue); }
@@ -991,7 +1012,7 @@ window.addEventListener('hashchange', route);
 route();
 loadWeather();
 if (!rawGet('sync-init')) {   // first run with sync: share what this phone already has
-  for (let i = 0; i < localStorage.length; i++) { const full = localStorage.key(i); if (!full?.startsWith('kt:')) continue; const k = full.slice(3); if (SHARED_RE.test(k)) syncQueue(k, null, rawGet(k)); }
+  for (let i = 0; i < localStorage.length; i++) { const full = localStorage.key(i); if (!full?.startsWith(NS)) continue; const k = full.slice(NS.length); if (SHARED_RE.test(k)) syncQueue(k, null, rawGet(k)); }
   rawSet('sync-init', true);
 }
 syncNow();

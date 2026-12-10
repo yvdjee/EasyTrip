@@ -1,2 +1,2 @@
-{"name":"Our Kansai Trip","short_name":"Kansai Trip","start_url":"./#today","scope":"./","display":"standalone","background_color":"#F6F3EE","theme_color":"#1E2330",
+{"name":"EasyTrip","short_name":"EasyTrip","start_url":"./#today","scope":"./","display":"standalone","background_color":"#F6F3EE","theme_color":"#1E2330",
  "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"},{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
